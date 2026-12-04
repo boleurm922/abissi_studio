@@ -19,6 +19,8 @@
       padding-bottom: 92px;
     }
 
+    body.viewer-open { overflow: hidden; }
+
     .page {
       width: min(100%, 520px);
       margin: 0 auto;
@@ -34,7 +36,20 @@
       background: #eeeae2;
     }
 
-    .gallery img {
+    .gallery-photo {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      cursor: zoom-in;
+      touch-action: pan-y;
+    }
+
+    .gallery-photo img {
       width: 100%;
       height: 100%;
       display: block;
@@ -42,8 +57,46 @@
       object-position: center;
     }
 
+    .gallery-arrow,
+    .viewer-arrow,
+    .viewer-close {
+      display: grid;
+      place-items: center;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: rgba(25, 25, 25, .6);
+      color: #fff;
+      cursor: pointer;
+    }
+
+    .gallery-arrow {
+      position: absolute;
+      z-index: 1;
+      top: 50%;
+      width: 40px;
+      height: 40px;
+      transform: translateY(-50%);
+    }
+
+    .gallery-previous { left: 12px; }
+    .gallery-next { right: 12px; }
+
+    .gallery-arrow svg,
+    .viewer-arrow svg,
+    .viewer-close svg {
+      width: 22px;
+      height: 22px;
+      fill: none;
+      stroke: currentColor;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-width: 2;
+    }
+
     .count {
       position: absolute;
+      z-index: 1;
       right: 14px;
       bottom: 14px;
       padding: 6px 10px;
@@ -51,6 +104,75 @@
       background: rgba(25, 25, 25, .6);
       color: #fff;
       font-size: 12px;
+    }
+
+    .photo-viewer {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      max-width: none;
+      max-height: none;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      border: 0;
+      background: #111;
+      color: #fff;
+    }
+
+    .photo-viewer::backdrop { background: rgba(0, 0, 0, .94); }
+
+    .viewer-frame {
+      position: relative;
+      display: grid;
+      width: 100%;
+      height: 100%;
+      place-items: center;
+    }
+
+    .viewer-image {
+      display: block;
+      width: auto;
+      height: auto;
+      max-width: calc(100vw - 32px);
+      max-height: calc(100vh - 32px);
+      max-height: calc(100dvh - 32px);
+      object-fit: contain;
+      touch-action: pan-y;
+    }
+
+    .viewer-arrow,
+    .viewer-close {
+      position: absolute;
+      z-index: 1;
+      width: 44px;
+      height: 44px;
+    }
+
+    .viewer-previous { left: 16px; top: 50%; transform: translateY(-50%); }
+    .viewer-next { right: 16px; top: 50%; transform: translateY(-50%); }
+    .viewer-close { top: 16px; right: 16px; }
+
+    .viewer-count {
+      position: absolute;
+      bottom: 18px;
+      left: 50%;
+      padding: 6px 10px;
+      border-radius: 20px;
+      background: rgba(25, 25, 25, .6);
+      color: #fff;
+      font-size: 13px;
+      transform: translateX(-50%);
+    }
+
+    .gallery-arrow:focus-visible,
+    .viewer-arrow:focus-visible,
+    .viewer-close:focus-visible,
+    .gallery-photo:focus-visible {
+      outline: 3px solid #b9a98b;
+      outline-offset: 3px;
     }
 
     .intro { padding: 22px 20px 18px; }
@@ -248,9 +370,17 @@
 </head>
 <body>
   <main class="page">
-    <section class="gallery" aria-label="스튜디오 사진">
-      <img src="assets/studio-thumbnail.jpg" alt="아비시 스튜디오의 창가와 계단">
-      <span class="count">1 / 1</span>
+    <section class="gallery" id="gallery" aria-label="스튜디오 사진">
+      <button class="gallery-photo" id="open-photo" type="button" aria-label="사진 크게 보기">
+        <img id="gallery-image" src="assets/studio-thumbnail.jpg" alt="아비시 스튜디오의 창가와 계단">
+      </button>
+      <button class="gallery-arrow gallery-previous" id="gallery-previous" type="button" aria-label="이전 사진">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+      </button>
+      <button class="gallery-arrow gallery-next" id="gallery-next" type="button" aria-label="다음 사진">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+      </button>
+      <span class="count" id="gallery-count" aria-live="polite"></span>
     </section>
 
     <section class="intro">
@@ -331,6 +461,22 @@
 
   </main>
 
+  <dialog class="photo-viewer" id="photo-viewer" aria-label="스튜디오 사진 크게 보기">
+    <div class="viewer-frame">
+      <img class="viewer-image" id="viewer-image" alt="">
+      <button class="viewer-arrow viewer-previous" id="viewer-previous" type="button" aria-label="이전 사진">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+      </button>
+      <button class="viewer-arrow viewer-next" id="viewer-next" type="button" aria-label="다음 사진">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+      </button>
+      <button class="viewer-close" id="viewer-close" type="button" aria-label="사진 닫기">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg>
+      </button>
+      <span class="viewer-count" id="viewer-count" aria-live="polite"></span>
+    </div>
+  </dialog>
+
   <footer class="booking-bar">
     <a class="booking-button" href="booking.html" aria-label="예약하기 또는 예약 가능 일정 확인하기">
       예약하기 (스케줄 확인)
@@ -350,6 +496,124 @@
         copyStatus.textContent = '복사할 수 없어요. 주소를 길게 눌러 복사해주세요.';
       }
     });
+
+    const photos = [
+      'assets/studio-thumbnail.jpg',
+      'assets/studio-gallery-01.jpg',
+      'assets/studio-gallery-02.jpg',
+      'assets/studio-gallery-03.jpg',
+      'assets/studio-gallery-04.jpg',
+      'assets/studio-gallery-05.jpg',
+      'assets/studio-gallery-06.jpg',
+      'assets/studio-gallery-07.jpg',
+      'assets/studio-gallery-08.jpg',
+      'assets/studio-gallery-09.jpg',
+      'assets/studio-gallery-10.jpg',
+      'assets/studio-gallery-11.jpg',
+      'assets/studio-gallery-12.jpg',
+      'assets/studio-gallery-13.jpg',
+      'assets/studio-gallery-14.jpg',
+      'assets/studio-gallery-15.jpg',
+      'assets/studio-gallery-16.jpg',
+      'assets/studio-gallery-17.jpg',
+      'assets/studio-gallery-18.jpg',
+      'assets/studio-gallery-19.jpg',
+      'assets/studio-gallery-20.jpg',
+      'assets/studio-gallery-21.jpg',
+      'assets/studio-gallery-22.jpg',
+      'assets/studio-gallery-23.jpg',
+      'assets/studio-gallery-24.jpg'
+    ];
+    const galleryPhoto = document.getElementById('open-photo');
+    const galleryImage = document.getElementById('gallery-image');
+    const galleryCount = document.getElementById('gallery-count');
+    const viewer = document.getElementById('photo-viewer');
+    const viewerImage = document.getElementById('viewer-image');
+    const viewerCount = document.getElementById('viewer-count');
+    let activePhoto = 0;
+    let ignoreGalleryClick = false;
+
+    function showPhoto(index) {
+      activePhoto = (index + photos.length) % photos.length;
+      const source = photos[activePhoto];
+      const alt = activePhoto === 0
+        ? '아비시 스튜디오의 창가와 계단'
+        : `아비시 스튜디오 내부 사진 ${activePhoto + 1}`;
+
+      galleryImage.src = source;
+      galleryImage.alt = alt;
+      galleryCount.textContent = `${activePhoto + 1} / ${photos.length}`;
+      viewerImage.src = source;
+      viewerImage.alt = alt;
+      viewerCount.textContent = `${activePhoto + 1} / ${photos.length}`;
+    }
+
+    function movePhoto(amount) {
+      showPhoto(activePhoto + amount);
+    }
+
+    document.getElementById('gallery-previous').addEventListener('click', () => movePhoto(-1));
+    document.getElementById('gallery-next').addEventListener('click', () => movePhoto(1));
+    document.getElementById('viewer-previous').addEventListener('click', () => movePhoto(-1));
+    document.getElementById('viewer-next').addEventListener('click', () => movePhoto(1));
+    document.getElementById('viewer-close').addEventListener('click', () => viewer.close());
+
+    galleryPhoto.addEventListener('click', () => {
+      if (ignoreGalleryClick) return;
+      viewer.showModal();
+      document.body.classList.add('viewer-open');
+    });
+
+    viewer.addEventListener('close', () => {
+      document.body.classList.remove('viewer-open');
+    });
+
+    viewer.addEventListener('click', (event) => {
+      if (event.target === viewer) viewer.close();
+    });
+
+    function enableSwipe(element, onSwipe) {
+      let startPoint = null;
+
+      element.addEventListener('pointerdown', (event) => {
+        if (event.pointerType === 'mouse') return;
+        startPoint = { x: event.clientX, y: event.clientY };
+      });
+
+      element.addEventListener('pointerup', (event) => {
+        if (!startPoint) return;
+        const distanceX = event.clientX - startPoint.x;
+        const distanceY = event.clientY - startPoint.y;
+        startPoint = null;
+
+        if (Math.abs(distanceX) < 45 || Math.abs(distanceX) <= Math.abs(distanceY)) return;
+        onSwipe(distanceX < 0 ? 1 : -1);
+      });
+
+      element.addEventListener('pointercancel', () => {
+        startPoint = null;
+      });
+    }
+
+    enableSwipe(galleryPhoto, (direction) => {
+      ignoreGalleryClick = true;
+      movePhoto(direction);
+      window.setTimeout(() => { ignoreGalleryClick = false; }, 300);
+    });
+    enableSwipe(viewerImage, movePhoto);
+
+    window.addEventListener('keydown', (event) => {
+      if (!viewer.open) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        viewer.close();
+        return;
+      }
+      if (event.key === 'ArrowLeft') movePhoto(-1);
+      if (event.key === 'ArrowRight') movePhoto(1);
+    });
+
+    showPhoto(0);
   </script>
 </body>
 </html>
