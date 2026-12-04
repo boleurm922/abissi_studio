@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f7f7">
+  <title>결제 확인 - 아비시 스튜디오</title>
+  <style>
+    :root {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #171717;
+      background: #f7f7f7;
+    }
+
+    * { box-sizing: border-box; }
+
+    body { margin: 0; padding-bottom: 90px; }
+
+    .page {
+      width: min(100%, 520px);
+      min-height: 100vh;
+      margin: 0 auto;
+      padding: 8px 18px 28px;
+      background: #f7f7f7;
+    }
+
+    .topbar {
+      height: 44px;
+      display: flex;
+      align-items: center;
+      margin: 0 0 4px;
+    }
+
+    .back {
+      display: grid;
+      place-items: center;
+      width: 36px;
+      height: 38px;
+      padding: 0;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: #171717;
+      cursor: pointer;
+    }
+
+    .back svg {
+      width: 22px;
+      height: 22px;
+      fill: none;
+      stroke: currentColor;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-width: 1.8;
+    }
+
+    .card {
+      margin-bottom: 10px;
+      padding: 24px 20px;
+      border: 1px solid #e8e8e8;
+      border-radius: 12px;
+      background: #fff;
+    }
+
+    .card-title {
+      margin: 0 0 24px;
+      font-size: 17px;
+      font-weight: 700;
+    }
+
+    .summary-list {
+      display: grid;
+      gap: 14px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid #eee;
+    }
+
+    .summary-row {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      font-size: 15px;
+    }
+
+    .summary-row[hidden] { display: none; }
+
+    .summary-row svg {
+      width: 20px;
+      height: 20px;
+      flex: 0 0 20px;
+      fill: none;
+      stroke: currentColor;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-width: 1.8;
+    }
+
+    .reservation-total {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 18px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .reservation-total strong { font-size: 20px; }
+
+    .payment-card { padding-bottom: 24px; }
+    .payment-card .card-title { margin-bottom: 24px; }
+
+    .price-line {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 11px 0;
+      font-size: 14px;
+    }
+
+    .price-line[hidden] { display: none; }
+
+    .price-line .muted { color: #777; }
+    .price-line strong { white-space: nowrap; }
+
+    .price-note {
+      margin: 16px 0 0;
+      padding: 10px 12px;
+      border: 1px solid #eee;
+      border-radius: 8px;
+      color: #888;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .final-total {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 20px;
+      padding-top: 18px;
+      border-top: 1px solid #eee;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .final-total strong {
+      color: #3d7ff0;
+      font-size: 21px;
+      white-space: nowrap;
+    }
+
+    .bottom-bar {
+      position: fixed;
+      z-index: 2;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      display: flex;
+      justify-content: center;
+      padding: 10px 18px calc(10px + env(safe-area-inset-bottom));
+      border-top: 1px solid #eee;
+      background: rgba(255, 255, 255, .97);
+    }
+
+    .pay-button {
+      width: 100%;
+      min-height: 54px;
+      border: 0;
+      border-radius: 8px;
+      background: #3d7ff0;
+      color: #fff;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .pay-button:disabled {
+      background: #e6e6e6;
+      color: #aaa;
+      cursor: default;
+    }
+
+    .completion-dialog {
+      width: min(calc(100% - 40px), 360px);
+      padding: 30px 24px 24px;
+      border: 0;
+      border-radius: 16px;
+      text-align: center;
+    }
+
+    .completion-dialog::backdrop {
+      background: rgba(0, 0, 0, .56);
+    }
+
+    .completion-dialog h2 {
+      margin: 0 0 10px;
+      font-size: 19px;
+    }
+
+    .completion-dialog p {
+      margin: 0 0 24px;
+      color: #555;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    .completion-dialog button {
+      width: 100%;
+      min-height: 46px;
+      border: 0;
+      border-radius: 8px;
+      background: #3d7ff0;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    button:focus-visible {
+      outline: 2px solid #8e8067;
+      outline-offset: 3px;
+    }
+
+    @media (min-width: 700px) {
+      body { background: #f0f0f0; }
+      .page { box-shadow: 0 4px 28px rgba(0, 0, 0, .06); }
+      .bottom-bar { background: rgba(255, 255, 255, .96); }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="topbar">
+      <button class="back" id="back" type="button" aria-label="이전 화면으로">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18 9 12l6-6"/></svg>
+      </button>
+    </header>
+    <section class="card" aria-labelledby="reservation-title">
+      <h1 class="card-title" id="reservation-title">예약 정보</h1>
+      <div class="summary-list">
+        <div class="summary-row" id="company-row" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="2"/>
+            <circle cx="8.5" cy="10" r="2"/>
+            <path d="M5.5 16a3 3 0 0 1 6 0M14 8h4M14 12h4M14 16h4"/>
+          </svg>
+          <span id="company-name"></span>
+        </div>
+        <div class="summary-row" id="contact-row" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M7.2 3.5 10 7.3 8.3 9.4a14 14 0 0 0 6.3 6.3l2.1-1.7 3.8 2.8v2.1a1.8 1.8 0 0 1-2 1.8A17 17 0 0 1 3.3 5.5a1.8 1.8 0 0 1 1.8-2z"/>
+          </svg>
+          <span id="contact-number"></span>
+        </div>
+        <div class="summary-row">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="16" rx="2"/>
+            <path d="M16 3v4M8 3v4M3 10h18"/>
+          </svg>
+          <span id="date-time">-</span>
+        </div>
+        <div class="summary-row">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="9" cy="8" r="3"/>
+            <path d="M3 20v-1a6 6 0 0 1 12 0v1M16 5a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 5v1"/>
+          </svg>
+          <span id="people-count">-</span>
+        </div>
+      </div>
+      <div class="reservation-total">
+        <span>총 예약 금액</span>
+        <strong id="reservation-total">-</strong>
+      </div>
+    </section>
+
+    <section class="card payment-card" aria-labelledby="payment-title">
+      <h2 class="card-title" id="payment-title">결제 금액</h2>
+      <div class="price-line">
+        <span class="muted" id="space-calculation">-</span>
+        <strong id="space-subtotal">-</strong>
+      </div>
+      <div class="price-line" id="extra-guests-line" hidden>
+        <span class="muted" id="extra-guests-label">추가 인원</span>
+        <span class="muted" id="extra-guests-amount">-</span>
+      </div>
+      <div class="price-line" id="vat-line" hidden>
+        <span class="muted">부가세 (10%)</span>
+        <span class="muted" id="vat-amount">-</span>
+      </div>
+      <p class="price-note">기준 인원 4명 초과 시 1인당 시간당 5,000원이 추가돼요.</p>
+      <div class="final-total">
+        <span>최종 결제 금액</span>
+        <strong id="final-total">-</strong>
+      </div>
+    </section>
+  </main>
+
+  <footer class="bottom-bar">
+    <button class="pay-button" id="pay-button" type="button" disabled>예약 신청하기</button>
+  </footer>
+
+  <dialog class="completion-dialog" id="completion-dialog" aria-labelledby="completion-title">
+    <h2 id="completion-title">예약해주셔서 감사합니다.</h2>
+    <p>안내문이 발송되었습니다.</p>
+    <button id="completion-close" type="button">확인</button>
+  </dialog>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const selectedDate = params.get('date');
+    const checkin = Number(params.get('checkin'));
+    const checkout = Number(params.get('checkout'));
+    const people = Number(params.get('people'));
+    const receipt = params.get('receipt');
+    const validBooking = /^\d{4}-\d{2}-\d{2}$/.test(selectedDate || '')
+      && Number.isFinite(checkin)
+      && Number.isFinite(checkout)
+      && checkout > checkin
+      && Number.isInteger(people)
+      && people > 0;
+
+    const currency = value => `${value.toLocaleString('ko-KR')}원`;
+    const payButton = document.getElementById('pay-button');
+    const completionDialog = document.getElementById('completion-dialog');
+
+    function formatTime(minutes) {
+      if (minutes === 1440) return '24:00';
+      const hour = Math.floor(minutes / 60);
+      const minute = minutes % 60;
+      const period = hour < 12 ? '오전' : '오후';
+      const displayHour = hour % 12 || 12;
+      return `${period} ${displayHour}시${minute ? ` ${String(minute).padStart(2, '0')}분` : ''}`;
+    }
+
+    if (validBooking) {
+      const [year, month, day] = selectedDate.split('-').map(Number);
+      const date = new Date(year, month - 1, day);
+      const weekday = ['일', '월', '화', '수', '목', '금', '토'][date.getDay()];
+      const hours = (checkout - checkin) / 60;
+      const extraPeople = Math.max(0, people - 4);
+      const spaceSubtotal = 70000 * hours;
+      const extraSubtotal = extraPeople * 5000 * hours;
+      const subtotal = spaceSubtotal + extraSubtotal;
+      const hasTax = receipt === 'invoice' || receipt === 'cash';
+      const vat = hasTax ? Math.round(subtotal * 0.1) : 0;
+      const total = subtotal + vat;
+      const companyName = sessionStorage.getItem('abissiReservationCompany');
+      const contactPhone = sessionStorage.getItem('abissiReservationPhone');
+
+      if (companyName) {
+        document.getElementById('company-name').textContent = companyName;
+        document.getElementById('company-row').hidden = false;
+      }
+      if (contactPhone) {
+        document.getElementById('contact-number').textContent = contactPhone;
+        document.getElementById('contact-row').hidden = false;
+      }
+
+      document.getElementById('date-time').textContent =
+        `${month}월 ${day}일(${weekday}) ${formatTime(checkin)} ~ ${formatTime(checkout)}`;
+      document.getElementById('people-count').textContent = `${people}명`;
+      document.getElementById('reservation-total').textContent = currency(total);
+      document.getElementById('space-calculation').textContent = `70,000원 × ${hours}시간`;
+      document.getElementById('space-subtotal').textContent = currency(spaceSubtotal);
+      document.getElementById('final-total').textContent = currency(total);
+
+      if (extraPeople > 0) {
+        document.getElementById('extra-guests-line').hidden = false;
+        document.getElementById('extra-guests-label').textContent = `추가 인원 ${extraPeople}명`;
+        document.getElementById('extra-guests-amount').textContent = currency(extraSubtotal);
+      }
+
+      if (hasTax) {
+        document.getElementById('vat-line').hidden = false;
+        document.getElementById('vat-amount').textContent = currency(vat);
+      }
+
+      payButton.disabled = false;
+    }
+
+    document.getElementById('back').addEventListener('click', () => {
+      if (window.history.length > 1) window.history.back();
+      else window.location.href = `reservation-details.html${window.location.search}`;
+    });
+
+    payButton.addEventListener('click', () => {
+      if (payButton.disabled) return;
+      completionDialog.showModal();
+      document.getElementById('completion-close').focus();
+    });
+
+    document.getElementById('completion-close').addEventListener('click', () => {
+      completionDialog.close();
+      payButton.focus();
+    });
+
+  </script>
+</body>
+</html>

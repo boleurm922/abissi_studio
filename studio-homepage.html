@@ -1,0 +1,355 @@
+코드<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <title>아비시 스튜디오</title>
+  <style>
+    :root {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #242424;
+      background: #fff;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding-bottom: 92px;
+    }
+
+    .page {
+      width: min(100%, 520px);
+      margin: 0 auto;
+      background: #fff;
+      min-height: 100vh;
+    }
+
+    .gallery {
+      position: relative;
+      height: min(74vw, 390px);
+      min-height: 270px;
+      overflow: hidden;
+      background: #eeeae2;
+    }
+
+    .gallery img {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+      object-position: center;
+    }
+
+    .count {
+      position: absolute;
+      right: 14px;
+      bottom: 14px;
+      padding: 6px 10px;
+      border-radius: 20px;
+      background: rgba(25, 25, 25, .6);
+      color: #fff;
+      font-size: 12px;
+    }
+
+    .intro { padding: 22px 20px 18px; }
+
+    .location {
+      margin: 0 0 2px;
+      color: #777;
+      font-size: 13px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 24px;
+      line-height: 1.35;
+      letter-spacing: -.04em;
+    }
+
+    .summary {
+      margin: 9px 0 0;
+      color: #666;
+      font-size: 14px;
+      line-height: 1.55;
+    }
+
+    .address-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .address-row .summary {
+      min-width: 0;
+      margin: 9px 0 0;
+    }
+
+    .address-label {
+      flex: 0 0 auto;
+      margin-top: 9px;
+      color: #777;
+      font-size: 13px;
+    }
+
+    .address-row .summary { flex: 0 1 auto; }
+
+    .copy-address {
+      flex: 0 0 auto;
+      margin-top: 9px;
+      width: 30px;
+      height: 30px;
+      display: grid;
+      place-items: center;
+      padding: 0;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: #242424;
+      cursor: pointer;
+    }
+
+    .copy-address svg {
+      width: 21px;
+      height: 21px;
+      fill: none;
+      stroke: currentColor;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-width: 1.8;
+    }
+
+    .copy-status {
+      min-height: 16px;
+      margin: 4px 0 0;
+      color: #777;
+      font-size: 11px;
+    }
+
+    .rules {
+      padding: 20px 20px 30px;
+      border-top: 1px solid #eee;
+    }
+
+    .rules-title {
+      margin: 0;
+      font-size: 19px;
+      letter-spacing: -.03em;
+    }
+
+    .rule-group { margin-top: 20px; }
+
+    .rule-group h3 {
+      margin: 0 0 7px;
+      font-size: 14px;
+    }
+
+    .rule-group ul {
+      margin: 0;
+      padding-left: 17px;
+      color: #555;
+      font-size: 13px;
+      line-height: 1.75;
+    }
+
+    .facts {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      padding: 0 20px 22px;
+    }
+
+    .fact {
+      min-height: 60px;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 8px 10px;
+      border-radius: 12px;
+      background: #f7f7f6;
+    }
+
+    .fact-icon {
+      width: 20px;
+      height: 20px;
+      flex: 0 0 20px;
+      fill: none;
+      stroke: currentColor;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-width: 1.8;
+    }
+
+    .fact strong {
+      display: block;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .fact:first-child strong {
+      white-space: nowrap;
+    }
+
+    .fact span {
+      display: block;
+      margin-top: 2px;
+      color: #777;
+      font-size: 12px;
+    }
+
+    .price-info {
+      display: flex;
+      align-items: baseline;
+      gap: 5px;
+      white-space: nowrap;
+    }
+
+    .price-info span { margin-top: 0; }
+
+    .booking-bar {
+      position: fixed;
+      z-index: 2;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      display: flex;
+      justify-content: center;
+      padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+      border-top: 1px solid #eee;
+      background: rgba(255, 255, 255, .97);
+    }
+
+    .booking-button {
+      width: min(100%, 488px);
+      min-height: 52px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 10px;
+      background: #171717;
+      color: #fff;
+      font-size: 16px;
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    .booking-button:focus-visible {
+      outline: 3px solid #b9a98b;
+      outline-offset: 3px;
+    }
+
+    @media (min-width: 700px) {
+      body { background: #f5f4f1; }
+      .page { box-shadow: 0 4px 28px rgba(0, 0, 0, .06); }
+      .booking-bar { background: rgba(255, 255, 255, .96); }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <section class="gallery" aria-label="스튜디오 사진">
+      <img src="assets/studio-thumbnail.jpg" alt="아비시 스튜디오의 창가와 계단">
+      <span class="count">1 / 1</span>
+    </section>
+
+    <section class="intro">
+      <p class="location">렌탈 스튜디오</p>
+      <h1>아비시 스튜디오</h1>
+      <div class="address-row">
+        <span class="address-label">위치</span>
+        <p class="summary" id="studio-address">서울시 증산동 202-3 (단독주택)</p>
+        <button class="copy-address" id="copy-address" type="button" aria-label="주소 복사" title="주소 복사">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="8" y="8" width="13" height="13" rx="2"/>
+            <path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>
+          </svg>
+        </button>
+      </div>
+      <p class="copy-status" id="copy-status" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="facts" aria-label="스튜디오 이용 정보">
+      <div class="fact">
+        <svg class="fact-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 4h16v16H4z"/>
+          <path d="M8 16 16 8M9 8h7v7"/>
+        </svg>
+        <strong>1F 30평 · 2F 20평</strong>
+      </div>
+      <div class="fact">
+        <svg class="fact-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="7" r="3"/>
+          <path d="M5 20v-1a7 7 0 0 1 14 0v1M8 20h8"/>
+        </svg>
+        <strong>기준 인원 4명</strong>
+      </div>
+      <div class="fact">
+        <svg class="fact-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M5 11 7 6h10l2 5v8H5z"/>
+          <path d="M5 12h14M8 16h.01M16 16h.01M7 6l-1-2M17 6l1-2"/>
+        </svg>
+        <strong>주차 3대 가능</strong>
+      </div>
+      <div class="fact">
+        <svg class="fact-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"/>
+          <path d="M12 7v5l3 2"/>
+        </svg>
+        <div class="price-info">
+          <strong>70,000원</strong>
+          <span>시간당 이용요금</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="rules" aria-labelledby="rules-title">
+      <h2 class="rules-title" id="rules-title">플레이스 이용 규칙</h2>
+      <div class="rule-group">
+        <h3>[예약 및 이용시간]</h3>
+        <ul>
+          <li>촬영일 기준 2개월 전부터 예약 신청할 수 있어요.</li>
+          <li>최소 예약 시간은 3시간이며, 예약 사이에는 30분 간격을 둡니다.</li>
+          <li>예약 신청 후 입금이 확인되면 최종 확정돼요.</li>
+        </ul>
+      </div>
+      <div class="rule-group">
+        <h3>[인원 및 주차]</h3>
+        <ul>
+          <li>기준 인원은 4명이며, 초과 인원은 1명당 시간당 5,000원이 추가돼요.</li>
+          <li>주차는 최대 3대까지 가능해요.</li>
+        </ul>
+      </div>
+      <div class="rule-group">
+        <h3>[추가 안내]</h3>
+        <ul>
+          <li>반려견 동반 촬영은 사전 동의가 필요해요.</li>
+          <li>세금계산서 또는 현금영수증 발행 시 부가세 10%가 추가돼요.</li>
+        </ul>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="booking-bar">
+    <a class="booking-button" href="booking.html" aria-label="예약하기 또는 예약 가능 일정 확인하기">
+      예약하기 (스케줄 확인)
+    </a>
+  </footer>
+
+  <script>
+    const copyButton = document.getElementById('copy-address');
+    const address = document.getElementById('studio-address').textContent.trim();
+    const copyStatus = document.getElementById('copy-status');
+
+    copyButton.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(address);
+        copyStatus.textContent = '주소가 복사됐어요.';
+      } catch (error) {
+        copyStatus.textContent = '복사할 수 없어요. 주소를 길게 눌러 복사해주세요.';
+      }
+    });
+  </script>
+</body>
+</html>

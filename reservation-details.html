@@ -1,0 +1,702 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <title>플레이스 예약 - 아비시 스튜디오</title>
+  <style>
+    :root {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #171717;
+      background: #fff;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding-bottom: 96px;
+    }
+
+    button, input { font: inherit; }
+
+    .page {
+      width: min(100%, 520px);
+      min-height: 100vh;
+      margin: 0 auto;
+      background: #fff;
+    }
+
+    .topbar {
+      position: relative;
+      height: 66px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .back {
+      position: absolute;
+      left: 18px;
+      top: 50%;
+      display: grid;
+      place-items: center;
+      width: 36px;
+      height: 38px;
+      transform: translateY(-50%);
+      padding: 0;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: #171717;
+      cursor: pointer;
+    }
+
+    .back svg {
+      width: 22px;
+      height: 22px;
+      fill: none;
+      stroke: currentColor;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-width: 1.8;
+    }
+
+    .page-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .content {
+      padding: 8px 18px 30px;
+    }
+
+    .hold-notice {
+      min-height: 38px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border: 1px solid #e8effb;
+      border-radius: 7px;
+      background: #f4f7fd;
+      color: #5282ce;
+      font-size: 12px;
+    }
+
+    .info-icon {
+      width: 16px;
+      height: 16px;
+      flex: 0 0 16px;
+      display: grid;
+      place-items: center;
+      border: 1.5px solid currentColor;
+      border-radius: 50%;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .section {
+      padding: 30px 0 32px;
+      border-bottom: 1px solid #eee;
+    }
+
+    .section-title {
+      margin: 0 0 14px;
+      font-size: 19px;
+      font-weight: 700;
+    }
+
+    .fields {
+      display: grid;
+      gap: 16px;
+    }
+
+    .form-label {
+      display: block;
+      margin: 0 0 8px;
+      font-size: 14px;
+      font-weight: 650;
+    }
+
+    .text-field {
+      width: 100%;
+      min-height: 46px;
+      padding: 0 12px;
+      border: 1px solid #dedede;
+      border-radius: 8px;
+      background: #fff;
+      color: #171717;
+      font-size: 14px;
+    }
+
+    .text-field::placeholder { color: #aaa; }
+
+    .field-error {
+      margin: 6px 0 0;
+      color: #d32f2f;
+      font-size: 12px;
+    }
+
+    .field-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .choice-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 9px 8px;
+    }
+
+    .choice-button {
+      min-height: 40px;
+      padding: 0 14px;
+      border: 1px solid #e2e2e2;
+      border-radius: 22px;
+      background: #fff;
+      color: #222;
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .choice-button[aria-pressed="true"] {
+      border-color: #171717;
+      background: #171717;
+      color: #fff;
+    }
+
+    .defer-info-button {
+      margin-top: 12px;
+      max-width: 100%;
+      white-space: normal;
+    }
+
+    .defer-info-label {
+      margin: 14px 0 -4px;
+      color: #555;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .business-info[hidden] { display: none; }
+
+    .business-info {
+      display: grid;
+      gap: 16px;
+      margin-top: 20px;
+      padding: 16px;
+      border-radius: 10px;
+      background: #f7f7f6;
+    }
+
+    .business-info h3 {
+      margin: 0;
+      font-size: 14px;
+    }
+
+    .account-fields {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+      gap: 12px;
+    }
+
+    .account-fields .account-number { grid-column: 1 / -1; }
+
+    .content-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 9px 8px;
+    }
+
+    .chip {
+      min-height: 40px;
+      padding: 0 15px;
+      border: 1px solid #e2e2e2;
+      border-radius: 22px;
+      background: #fff;
+      color: #222;
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .chip[aria-pressed="true"] {
+      border-color: #171717;
+      background: #171717;
+      color: #fff;
+    }
+
+    .direct-entry {
+      width: 100%;
+      height: 42px;
+      margin-top: 12px;
+      padding: 0 12px;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      outline-color: #888;
+      font-size: 14px;
+    }
+
+    .direct-entry[hidden] { display: none; }
+
+    .inquiry-field {
+      min-height: 110px;
+      padding: 12px;
+      line-height: 1.5;
+      resize: vertical;
+    }
+
+    .revisit-options {
+      display: flex;
+      gap: 9px;
+    }
+
+    .vehicle-section {
+      padding-bottom: 28px;
+      border-bottom: 1px solid #eee;
+    }
+
+    .vehicle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .vehicle-copy .section-title { margin-bottom: 7px; }
+
+    .vehicle-copy span {
+      display: block;
+      color: #999;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .counter {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 17px;
+      padding: 4px 8px;
+      border: 1px solid #e3e3e3;
+      border-radius: 24px;
+    }
+
+    .counter button {
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: #171717;
+      font-size: 22px;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    .counter button:disabled {
+      color: #ddd;
+      cursor: default;
+    }
+
+    .vehicle-count {
+      min-width: 16px;
+      text-align: center;
+      font-size: 14px;
+    }
+
+    .bottom-bar {
+      position: fixed;
+      z-index: 2;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      display: flex;
+      justify-content: center;
+      padding: 10px 18px calc(10px + env(safe-area-inset-bottom));
+      border-top: 1px solid #eee;
+      background: rgba(255, 255, 255, .97);
+    }
+
+    .pay-button {
+      width: min(100%, 484px);
+      min-height: 52px;
+      border: 0;
+      border-radius: 8px;
+      background: #080808;
+      color: #fff;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .pay-button:disabled {
+      background: #f1f1f1;
+      color: #bdbdbd;
+      cursor: default;
+    }
+
+    .pay-button small {
+      font-size: 14px;
+      font-weight: 500;
+    }
+
+    button:focus-visible, input:focus-visible {
+      outline: 2px solid #8e8067;
+      outline-offset: 2px;
+    }
+
+    @media (min-width: 700px) {
+      body { background: #f5f4f1; }
+      .page { box-shadow: 0 4px 28px rgba(0, 0, 0, .06); }
+      .bottom-bar { background: rgba(255, 255, 255, .96); }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="topbar">
+      <button class="back" id="back" type="button" aria-label="이전 화면으로">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18 9 12l6-6"/></svg>
+      </button>
+      <h1 class="page-title">플레이스 예약</h1>
+    </header>
+
+    <div class="content">
+      <div class="hold-notice" role="note">
+        <span class="info-icon" aria-hidden="true">i</span>
+        <span>10분 동안 우선 예약할 수 있어요.</span>
+      </div>
+
+      <section class="section" aria-labelledby="contact-title">
+        <h2 class="section-title" id="contact-title">예약자 정보</h2>
+        <div class="fields">
+          <div>
+            <label class="form-label" for="company-contact">업체명(담당자)</label>
+            <input class="text-field" id="company-contact" type="text" maxlength="80" placeholder="업체명 또는 담당자명">
+          </div>
+          <div>
+            <label class="form-label" for="contact-phone">연락처</label>
+            <input class="text-field" id="contact-phone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="13" placeholder="연락 가능한 전화번호">
+          </div>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="content-title">
+        <h2 class="section-title" id="content-title">촬영 목적</h2>
+        <div class="content-chips" id="content-chips">
+          <button class="chip" type="button" aria-pressed="false">영상/방송/OTT</button>
+          <button class="chip" type="button" aria-pressed="false">광고/제품 촬영</button>
+          <button class="chip" type="button" aria-pressed="false">패션/화보</button>
+          <button class="chip" type="button" aria-pressed="false">인물/프로필 촬영</button>
+          <button class="chip" type="button" aria-pressed="false">음악/댄스</button>
+          <button class="chip" type="button" aria-pressed="false">학습/교육/과제</button>
+          <button class="chip" type="button" aria-pressed="false">이벤트/행사/모임</button>
+          <button class="chip" type="button" aria-pressed="false">개인/취미 촬영</button>
+          <button class="chip" type="button" aria-pressed="false">운동/스포츠</button>
+          <button class="chip" id="direct-chip" type="button" aria-pressed="false">직접 입력</button>
+        </div>
+        <input class="direct-entry" id="direct-entry" type="text" maxlength="80" placeholder="예약 내용을 입력해 주세요" aria-label="직접 입력할 예약 내용" hidden>
+      </section>
+
+      <section class="section vehicle-section" aria-labelledby="vehicle-title">
+        <div class="vehicle-row">
+          <div class="vehicle-copy">
+            <h2 class="section-title" id="vehicle-title">차량 대수</h2>
+            <span>최대 3대까지 주차 가능해요.<br>주변 주차장이 없어 초과 시 주차가 어려워요.</span>
+          </div>
+          <div class="counter" aria-label="차량 대수">
+            <button id="decrease-vehicles" type="button" aria-label="차량 대수 줄이기" disabled>−</button>
+            <output class="vehicle-count" id="vehicle-count" aria-live="polite">0</output>
+            <button id="increase-vehicles" type="button" aria-label="차량 대수 늘리기">+</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="receipt-title">
+        <h2 class="section-title" id="receipt-title">세금계산서/현금영수증</h2>
+        <div class="choice-buttons" id="receipt-options">
+          <button class="choice-button" type="button" data-receipt="세금계산서 발급" aria-pressed="false">세금계산서 발급</button>
+          <button class="choice-button" type="button" data-receipt="현금영수증 발급" aria-pressed="false">현금영수증 발급</button>
+          <button class="choice-button" type="button" data-receipt="발급 안함" aria-pressed="false">발급 안함</button>
+        </div>
+        <div class="business-info" id="business-info" hidden>
+          <div>
+            <label class="form-label" for="business-number">사업자등록번호</label>
+            <input class="text-field" id="business-number" type="text" inputmode="numeric" maxlength="20" placeholder="사업자등록번호">
+          </div>
+          <div>
+            <label class="form-label" for="invoice-email">세금계산서 발행 메일주소</label>
+            <input class="text-field" id="invoice-email" type="email" maxlength="120" placeholder="name@example.com" aria-describedby="invoice-email-error" aria-invalid="false">
+            <p class="field-error" id="invoice-email-error" hidden>유효한 메일주소가 아닙니다</p>
+            <p class="defer-info-label">지금은 정보를 몰라요</p>
+            <button class="choice-button defer-info-button" id="invoice-info-later" type="button" aria-pressed="false">예약 후 알려드릴게요</button>
+          </div>
+        </div>
+        <div class="business-info" id="cash-receipt-info" hidden>
+          <h3>현금영수증 정보</h3>
+          <div>
+            <label class="form-label" for="cash-receipt-number">현금영수증 발행 번호</label>
+            <input class="text-field" id="cash-receipt-number" type="tel" inputmode="numeric" maxlength="30" placeholder="휴대폰번호 또는 사업자등록번호">
+          </div>
+          <div>
+            <span class="form-label">용도 구분</span>
+            <div class="choice-buttons" id="receipt-purpose-options">
+              <button class="choice-button" type="button" data-receipt-purpose="소득공제" aria-pressed="false">소득공제</button>
+              <button class="choice-button" type="button" data-receipt-purpose="지출증빙" aria-pressed="false">지출증빙</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="account-title">
+        <h2 class="section-title" id="account-title">예약금 반환계좌 (선택)</h2>
+        <div class="account-fields">
+          <div>
+            <label class="form-label" for="bank-name">은행명</label>
+            <input class="text-field" id="bank-name" type="text" maxlength="40" placeholder="은행명">
+          </div>
+          <div class="account-holder">
+            <label class="form-label" for="account-holder">예금주</label>
+            <input class="text-field" id="account-holder" type="text" maxlength="60" placeholder="예금주명">
+          </div>
+          <div class="account-number">
+            <label class="form-label" for="account-number">계좌번호</label>
+            <input class="text-field" id="account-number" type="text" inputmode="numeric" maxlength="40" placeholder="계좌번호">
+          </div>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="revisit-title">
+        <h2 class="section-title" id="revisit-title">재방문 여부 (선택)</h2>
+        <div class="revisit-options" id="revisit-options">
+          <button class="choice-button" type="button" data-revisit="첫방문" aria-pressed="false">첫방문</button>
+          <button class="choice-button" type="button" data-revisit="재방문" aria-pressed="false">재방문</button>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="inquiry-title">
+        <h2 class="section-title" id="inquiry-title">기타 문의사항 (선택)</h2>
+        <textarea class="text-field inquiry-field" id="other-inquiry" aria-labelledby="inquiry-title" maxlength="500" placeholder="문의사항이나 요청사항을 남겨주세요"></textarea>
+      </section>
+    </div>
+
+    <footer class="bottom-bar">
+      <button class="pay-button" id="pay-button" type="button" disabled>
+        <span id="amount">-</span><small>원 예약 신청하기</small>
+      </button>
+    </footer>
+  </main>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const selectedDate = params.get('date');
+    const checkin = Number(params.get('checkin'));
+    const checkout = Number(params.get('checkout'));
+    const people = Number(params.get('people'));
+    const amountValue = Number(params.get('amount'));
+    const validBooking = /^\d{4}-\d{2}-\d{2}$/.test(selectedDate || '')
+      && Number.isFinite(checkin)
+      && Number.isFinite(checkout)
+      && checkout > checkin
+      && Number.isInteger(people)
+      && people > 0
+      && Number.isFinite(amountValue)
+      && amountValue > 0;
+
+    const amount = document.getElementById('amount');
+    const payButton = document.getElementById('pay-button');
+    const vehicleCount = document.getElementById('vehicle-count');
+    const decreaseVehicles = document.getElementById('decrease-vehicles');
+    const increaseVehicles = document.getElementById('increase-vehicles');
+    const directChip = document.getElementById('direct-chip');
+    const directEntry = document.getElementById('direct-entry');
+    const companyContact = document.getElementById('company-contact');
+    const contactPhone = document.getElementById('contact-phone');
+    const receiptOptions = document.querySelectorAll('[data-receipt]');
+    const businessInfo = document.getElementById('business-info');
+    const businessNumber = document.getElementById('business-number');
+    const invoiceEmail = document.getElementById('invoice-email');
+    const invoiceEmailError = document.getElementById('invoice-email-error');
+    const invoiceInfoLater = document.getElementById('invoice-info-later');
+    const cashReceiptInfo = document.getElementById('cash-receipt-info');
+    const cashReceiptNumber = document.getElementById('cash-receipt-number');
+    const receiptPurposeOptions = document.querySelectorAll('[data-receipt-purpose]');
+    const bankName = document.getElementById('bank-name');
+    const accountNumber = document.getElementById('account-number');
+    const accountHolder = document.getElementById('account-holder');
+    const revisitOptions = document.querySelectorAll('[data-revisit]');
+
+    let receiptType = null;
+    let receiptPurpose = null;
+    let revisitType = null;
+    let invoiceInfoDeferred = false;
+    let vehicleNumber = 0;
+    const contents = new Set();
+
+    if (validBooking) amount.textContent = amountValue.toLocaleString('ko-KR');
+
+    function formatPhoneNumber(value) {
+      const digits = value.replace(/\D/g, '').slice(0, 11);
+      if (digits.length <= 3) return digits;
+
+      const prefixLength = digits.startsWith('02') ? 2 : 3;
+      const middleLength = digits.length > prefixLength + 7 ? 4 : 3;
+      const prefix = digits.slice(0, prefixLength);
+      const middle = digits.slice(prefixLength, prefixLength + middleLength);
+      const suffix = digits.slice(prefixLength + middleLength);
+      return [prefix, middle, suffix].filter(Boolean).join('-');
+    }
+
+    contactPhone.addEventListener('input', () => {
+      const cursor = contactPhone.selectionStart;
+      const digitsBeforeCursor = contactPhone.value.slice(0, cursor).replace(/\D/g, '').length;
+      contactPhone.value = formatPhoneNumber(contactPhone.value);
+
+      let nextCursor = 0;
+      let digitsFound = 0;
+      while (nextCursor < contactPhone.value.length && digitsFound < digitsBeforeCursor) {
+        if (/\d/.test(contactPhone.value[nextCursor])) digitsFound += 1;
+        nextCursor += 1;
+      }
+      contactPhone.setSelectionRange(nextCursor, nextCursor);
+    });
+
+    function updateFormState() {
+      const directIsSelected = contents.has('직접 입력');
+      const directIsComplete = !directIsSelected || directEntry.value.trim().length > 0;
+      const contactIsComplete = companyContact.value.trim().length > 0 && contactPhone.value.trim().length > 0;
+      const invoiceEmailIsInvalid = !invoiceInfoDeferred
+        && invoiceEmail.value.length > 0
+        && !invoiceEmail.validity.valid;
+      invoiceEmailError.hidden = !invoiceEmailIsInvalid;
+      invoiceEmail.setAttribute('aria-invalid', String(invoiceEmailIsInvalid));
+      const invoiceInfoIsComplete = invoiceInfoDeferred
+        || (businessNumber.value.trim().length > 0
+          && invoiceEmail.value.trim().length > 0
+          && invoiceEmail.validity.valid);
+      const cashReceiptInfoIsComplete = cashReceiptNumber.value.trim().length > 0 && receiptPurpose !== null;
+      const receiptInfoIsComplete = receiptType === '세금계산서 발급'
+        ? invoiceInfoIsComplete
+        : receiptType === '현금영수증 발급'
+          ? cashReceiptInfoIsComplete
+          : receiptType === '발급 안함';
+      payButton.disabled = !validBooking
+        || !contactIsComplete
+        || contents.size === 0
+        || !directIsComplete
+        || !receiptType
+        || !receiptInfoIsComplete;
+    }
+
+    [companyContact, contactPhone, directEntry, businessNumber, invoiceEmail, cashReceiptNumber, bankName, accountNumber, accountHolder]
+      .forEach(field => field.addEventListener('input', updateFormState));
+
+    document.querySelectorAll('[data-receipt]').forEach(option => {
+      option.addEventListener('click', () => {
+        const previousReceiptType = receiptType;
+        receiptType = option.dataset.receipt;
+        receiptOptions.forEach(choice => {
+          choice.setAttribute('aria-pressed', String(choice === option));
+        });
+        const needsBusinessInfo = receiptType === '세금계산서 발급';
+        const needsCashReceiptInfo = receiptType === '현금영수증 발급';
+        businessInfo.hidden = !needsBusinessInfo;
+        cashReceiptInfo.hidden = !needsCashReceiptInfo;
+        businessNumber.required = needsBusinessInfo && !invoiceInfoDeferred;
+        invoiceEmail.required = needsBusinessInfo && !invoiceInfoDeferred;
+        cashReceiptNumber.required = needsCashReceiptInfo;
+        if (previousReceiptType === '현금영수증 발급' && !needsCashReceiptInfo) {
+          receiptPurpose = null;
+          receiptPurposeOptions.forEach(purpose => purpose.setAttribute('aria-pressed', 'false'));
+        }
+        updateFormState();
+      });
+    });
+
+    invoiceInfoLater.addEventListener('click', () => {
+      invoiceInfoDeferred = !invoiceInfoDeferred;
+      invoiceInfoLater.setAttribute('aria-pressed', String(invoiceInfoDeferred));
+      const needsBusinessInfo = receiptType === '세금계산서 발급';
+      businessNumber.required = needsBusinessInfo && !invoiceInfoDeferred;
+      invoiceEmail.required = needsBusinessInfo && !invoiceInfoDeferred;
+      updateFormState();
+    });
+
+    receiptPurposeOptions.forEach(option => {
+      option.addEventListener('click', () => {
+        receiptPurpose = option.dataset.receiptPurpose;
+        receiptPurposeOptions.forEach(purpose => {
+          purpose.setAttribute('aria-pressed', String(purpose === option));
+        });
+        updateFormState();
+      });
+    });
+
+    document.querySelectorAll('.chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        const label = chip.textContent.trim();
+        if (contents.has(label)) {
+          contents.delete(label);
+          chip.setAttribute('aria-pressed', 'false');
+        } else {
+          contents.add(label);
+          chip.setAttribute('aria-pressed', 'true');
+        }
+        if (chip === directChip) {
+          directEntry.hidden = !contents.has(label);
+          if (directEntry.hidden) directEntry.value = '';
+        }
+        updateFormState();
+      });
+    });
+
+    revisitOptions.forEach(option => {
+      option.addEventListener('click', () => {
+        revisitType = option.dataset.revisit;
+        revisitOptions.forEach(choice => {
+          choice.setAttribute('aria-pressed', String(choice === option));
+        });
+        updateFormState();
+      });
+    });
+
+    decreaseVehicles.addEventListener('click', () => {
+      vehicleNumber = Math.max(0, vehicleNumber - 1);
+      vehicleCount.textContent = vehicleNumber;
+      decreaseVehicles.disabled = vehicleNumber === 0;
+      increaseVehicles.disabled = vehicleNumber === 3;
+    });
+    increaseVehicles.addEventListener('click', () => {
+      vehicleNumber = Math.min(3, vehicleNumber + 1);
+      vehicleCount.textContent = vehicleNumber;
+      decreaseVehicles.disabled = vehicleNumber === 0;
+      increaseVehicles.disabled = vehicleNumber === 3;
+    });
+    document.getElementById('back').addEventListener('click', () => {
+      if (window.history.length > 1) window.history.back();
+      else window.location.href = 'booking.html';
+    });
+    payButton.addEventListener('click', () => {
+      if (payButton.disabled) return;
+      sessionStorage.setItem('abissiReservationCompany', companyContact.value.trim());
+      sessionStorage.setItem('abissiReservationPhone', contactPhone.value.trim());
+      const paymentParams = new URLSearchParams(window.location.search);
+      paymentParams.set('receipt', receiptType === '발급 안함'
+        ? 'none'
+        : receiptType === '세금계산서 발급' ? 'invoice' : 'cash');
+      window.location.href = `payment-summary.html?${paymentParams.toString()}`;
+    });
+
+    updateFormState();
+  </script>
+</body>
+</html>

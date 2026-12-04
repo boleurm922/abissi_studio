@@ -1,0 +1,834 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <title>예약 일정 확인 - 아비시 스튜디오</title>
+  <style>
+    :root {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #171717;
+      background: #fff;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding-bottom: 96px;
+    }
+
+    button, select { font: inherit; }
+
+    .page {
+      width: min(100%, 520px);
+      min-height: 100vh;
+      margin: 0 auto;
+      background: #fff;
+    }
+
+    .topbar {
+      height: 66px;
+      display: flex;
+      align-items: center;
+      padding: 0 18px;
+    }
+
+    .back {
+      display: grid;
+      place-items: center;
+      width: 36px;
+      height: 38px;
+      padding: 0;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: #171717;
+      cursor: pointer;
+    }
+
+    .back svg {
+      width: 22px;
+      height: 22px;
+      fill: none;
+      stroke: currentColor;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-width: 1.8;
+    }
+
+    .time-fields button:disabled {
+      border-color: transparent;
+      background: #f3f3f3;
+      color: #c9c9c9;
+      cursor: default;
+    }
+
+    .calendar {
+      padding: 8px 18px 22px;
+      border-bottom: 1px solid #eee;
+    }
+
+    .month-bar {
+      height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 5px;
+    }
+
+    .month-label {
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .month-nav {
+      display: flex;
+      gap: 20px;
+    }
+
+    .month-nav button {
+      width: 26px;
+      height: 34px;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: #171717;
+      font-size: 25px;
+      cursor: pointer;
+    }
+
+    .submit-button:disabled {
+      background: #f1f1f1;
+      color: #bdbdbd;
+      cursor: default;
+    }
+
+    .month-nav button:disabled {
+      color: #ddd;
+      cursor: default;
+    }
+
+    .weekdays, .days {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      text-align: center;
+    }
+
+    .weekdays {
+      height: 34px;
+      align-items: center;
+      color: #aaa;
+      font-size: 12px;
+    }
+
+    .days { row-gap: 5px; }
+
+    .day {
+      width: 38px;
+      height: 38px;
+      justify-self: center;
+      display: grid;
+      place-items: center;
+      border: 0;
+      border-radius: 50%;
+      background: transparent;
+      color: #171717;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    .day.outside { color: #c9c9c9; }
+    .day.disabled { color: #d7d7d7; cursor: default; }
+    .day.today:not(.selected) { background: #f2f2f2; }
+    .day.selected { background: #080808; color: #fff; }
+    .day:focus-visible, button:focus-visible, select:focus-visible {
+      outline: 2px solid #8e8067;
+      outline-offset: 2px;
+    }
+
+    .booking-options {
+      padding: 18px;
+    }
+
+    .option-row {
+      min-height: 62px;
+      display: grid;
+      grid-template-columns: minmax(120px, 1fr) auto;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .option-heading {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      white-space: nowrap;
+    }
+
+    .option-heading strong {
+      font-size: 16px;
+    }
+
+    .option-heading span {
+      color: #888;
+      font-size: 12px;
+    }
+
+    .time-fields {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .time-fields button {
+      min-width: 90px;
+      height: 40px;
+      padding: 0 9px;
+      border: 1px solid #e5e5e5;
+      border-radius: 9px;
+      background: #fff;
+      color: #171717;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    .time-separator { color: #999; }
+
+    .time-sheet[hidden] { display: none; }
+
+    .time-sheet {
+      position: fixed;
+      z-index: 5;
+      inset: 0;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      background: rgba(0, 0, 0, .5);
+    }
+
+    .sheet-panel {
+      width: min(100%, 520px);
+      max-height: 76vh;
+      display: flex;
+      flex-direction: column;
+      padding: 22px 18px calc(18px + env(safe-area-inset-bottom));
+      border-radius: 16px 16px 0 0;
+      background: #fff;
+    }
+
+    .sheet-title {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .sheet-hint {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin: 14px 0 12px;
+      color: #888;
+      font-size: 13px;
+    }
+
+    .sheet-hint[hidden] { display: none; }
+
+    .sheet-hint svg {
+      width: 16px;
+      height: 16px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+    }
+
+    .sheet-summary {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin: 14px 0 12px;
+      color: #888;
+      font-size: 13px;
+    }
+
+    .sheet-summary[hidden] { display: none; }
+
+    .sheet-summary svg {
+      width: 16px;
+      height: 16px;
+      flex: 0 0 16px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+    }
+
+    .sheet-summary strong { color: #171717; }
+
+    .sheet-options {
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .sheet-option {
+      width: 100%;
+      min-height: 54px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 0 16px;
+      border: 0;
+      background: #fff;
+      color: #171717;
+      text-align: left;
+      font-size: 15px;
+      cursor: pointer;
+    }
+
+    .sheet-option:not(:disabled) {
+      border-radius: 8px;
+      background: #f7f8fa;
+    }
+
+    .sheet-option:not(:disabled):hover,
+    .sheet-option:not(:disabled):active {
+      background: #eef4ff;
+    }
+
+    .sheet-option[aria-pressed="true"] {
+      background: #eaf1ff;
+      color: #2f68c5;
+      font-weight: 700;
+    }
+
+    .sheet-option:disabled {
+      background: #fff;
+      color: #d3d3d3;
+      cursor: default;
+    }
+
+    .option-meta {
+      flex: 0 0 auto;
+      color: #999;
+      font-size: 11px;
+      font-weight: 400;
+      white-space: nowrap;
+    }
+
+    .start-badge {
+      padding: 4px 8px;
+      border-radius: 12px;
+      background: #f3f3f3;
+      color: #555;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .sheet-confirm {
+      flex: 0 0 auto;
+      min-height: 52px;
+      margin-top: 12px;
+      border: 0;
+      border-radius: 9px;
+      background: #080808;
+      color: #fff;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .sheet-confirm:disabled {
+      background: #f1f1f1;
+      color: #bdbdbd;
+      cursor: default;
+    }
+
+    .count-control {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+    }
+
+    .count-control button {
+      width: 38px;
+      height: 38px;
+      display: grid;
+      place-items: center;
+      border: 1px solid #d8d8d8;
+      border-radius: 50%;
+      background: #fff;
+      color: #171717;
+      font-size: 23px;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    .count-control button:disabled {
+      border-color: #e7e7e7;
+      color: #ddd;
+      cursor: default;
+    }
+
+    .count-value {
+      min-width: 20px;
+      text-align: center;
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .extra-people-note {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin: 8px 0 0;
+      padding: 10px 11px;
+      border: 1px solid #eee;
+      border-radius: 8px;
+      background: #fbfbfb;
+      color: #888;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .extra-people-note[hidden] { display: none; }
+
+    .booking-guidelines {
+      display: grid;
+      gap: 7px;
+      margin: 4px 0 0;
+      padding: 12px;
+      border-radius: 9px;
+      background: #f7f8fa;
+      color: #777;
+      font-size: 12px;
+      line-height: 1.6;
+    }
+
+    .booking-guidelines p { margin: 0; }
+
+    .note-help {
+      width: 16px;
+      height: 16px;
+      flex: 0 0 16px;
+      display: grid;
+      place-items: center;
+      border: 1px solid #aaa;
+      border-radius: 50%;
+      color: #999;
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1;
+    }
+
+    .notice {
+      margin: 26px 0 0;
+      color: #888;
+      font-size: 12px;
+      line-height: 1.6;
+    }
+
+    .bottom-bar {
+      position: fixed;
+      z-index: 2;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      display: flex;
+      justify-content: center;
+      padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+      border-top: 1px solid #eee;
+      background: rgba(255, 255, 255, .97);
+    }
+
+    .bottom-content {
+      width: min(100%, 488px);
+      min-height: 54px;
+      display: grid;
+      grid-template-columns: 1fr 1.55fr;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .total-label {
+      display: block;
+      margin-bottom: 3px;
+      color: #999;
+      font-size: 12px;
+    }
+
+    .total-price {
+      font-size: 19px;
+      font-weight: 750;
+      white-space: nowrap;
+    }
+
+    .total-price small {
+      font-size: 12px;
+      font-weight: 500;
+    }
+
+    .submit-button {
+      min-height: 54px;
+      border: 0;
+      border-radius: 9px;
+      background: #080808;
+      color: #fff;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    @media (min-width: 700px) {
+      body { background: #f5f4f1; }
+      .page { box-shadow: 0 4px 28px rgba(0, 0, 0, .06); }
+      .bottom-bar { background: rgba(255, 255, 255, .96); }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="topbar">
+      <button class="back" id="back" type="button" aria-label="이전 화면으로">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18 9 12l6-6"/></svg>
+      </button>
+    </header>
+
+    <section class="calendar" aria-label="예약 날짜 선택">
+      <div class="month-bar">
+        <strong class="month-label" id="month-label"></strong>
+        <div class="month-nav">
+          <button id="previous-month" type="button" aria-label="이전 달">‹</button>
+          <button id="next-month" type="button" aria-label="다음 달">›</button>
+        </div>
+      </div>
+      <div class="weekdays" aria-hidden="true">
+        <span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span>
+      </div>
+      <div class="days" id="days"></div>
+    </section>
+
+    <section class="booking-options" aria-label="예약 시간과 인원 선택">
+      <div class="option-row">
+        <div class="option-heading">
+          <strong>시간</strong>
+          <span>최소 3시간</span>
+        </div>
+        <div class="time-fields">
+          <button id="start-time" type="button" aria-label="체크인 시간 선택" aria-haspopup="dialog" disabled>체크인</button>
+          <span class="time-separator" aria-hidden="true">~</span>
+          <button id="end-time" type="button" aria-label="체크아웃 시간 선택" aria-haspopup="dialog" disabled>체크아웃</button>
+        </div>
+      </div>
+      <div class="option-row">
+        <div class="option-heading">
+          <strong>인원</strong>
+          <span>기준 인원 4명</span>
+        </div>
+        <div class="count-control" aria-label="예약 인원">
+          <button id="decrease-people" type="button" aria-label="인원 줄이기">−</button>
+          <output class="count-value" id="people-count" aria-live="polite">1</output>
+          <button id="increase-people" type="button" aria-label="인원 늘리기">+</button>
+        </div>
+      </div>
+      <p class="extra-people-note" id="extra-people-note" hidden>
+        <span id="extra-people-text"></span>
+        <span class="note-help" aria-hidden="true">?</span>
+      </p>
+      <div class="booking-guidelines" aria-label="인원 이용 안내">
+        <p>반려견 동반은 사전 동의가 필요해요. (1마리=1명)</p>
+        <p>CCTV로 인원을 확인해요. 예약 인원 초과 시 추가 요금이 청구돼요.</p>
+      </div>
+      <p class="notice">예약 가능 일정은 실제 캘린더 연동 후 확인할 수 있어요.</p>
+    </section>
+
+    <div class="time-sheet" id="time-sheet" hidden>
+      <section class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+        <h2 class="sheet-title" id="sheet-title">체크인</h2>
+        <p class="sheet-hint" id="sheet-hint">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"/>
+            <path d="M12 7v5l3 2"/>
+          </svg>
+          최소 3시간
+        </p>
+        <div class="sheet-summary" id="sheet-summary" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"/>
+            <path d="M12 7v5l3 2"/>
+          </svg>
+          <strong id="summary-start"></strong>
+          <span>~ 체크아웃</span>
+        </div>
+        <div class="sheet-options" id="sheet-options"></div>
+        <button class="sheet-confirm" id="sheet-confirm" type="button" hidden disabled>선택 완료</button>
+      </section>
+    </div>
+
+    <footer class="bottom-bar">
+      <div class="bottom-content">
+        <div>
+          <span class="total-label">총 예약 금액</span>
+          <strong class="total-price"><span id="total-price">-</span><small> 원</small></strong>
+        </div>
+        <button class="submit-button" id="submit" type="button" disabled>예약하기</button>
+      </div>
+    </footer>
+  </main>
+
+  <script>
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const lastBookableDay = new Date(today.getFullYear(), today.getMonth() + 2, 1);
+    const lastDayOfBookableMonth = new Date(lastBookableDay.getFullYear(), lastBookableDay.getMonth() + 1, 0).getDate();
+    lastBookableDay.setDate(Math.min(today.getDate(), lastDayOfBookableMonth));
+    let displayedMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+    let selectedDate = null;
+    let people = 1;
+
+    const monthLabel = document.getElementById('month-label');
+    const daysElement = document.getElementById('days');
+    const previousMonth = document.getElementById('previous-month');
+    const nextMonth = document.getElementById('next-month');
+    const startTime = document.getElementById('start-time');
+    const endTime = document.getElementById('end-time');
+    const timeSheet = document.getElementById('time-sheet');
+    const sheetTitle = document.getElementById('sheet-title');
+    const sheetHint = document.getElementById('sheet-hint');
+    const sheetSummary = document.getElementById('sheet-summary');
+    const summaryStart = document.getElementById('summary-start');
+    const sheetOptions = document.getElementById('sheet-options');
+    const sheetConfirm = document.getElementById('sheet-confirm');
+    const peopleCount = document.getElementById('people-count');
+    const totalPrice = document.getElementById('total-price');
+    const extraPeopleNote = document.getElementById('extra-people-note');
+    const extraPeopleText = document.getElementById('extra-people-text');
+    const decreasePeople = document.getElementById('decrease-people');
+    const minimumBookingMinutes = 180;
+    let startMinutes = null;
+    let endMinutes = null;
+    let pendingEndMinutes = null;
+    let activeTimeType = 'start';
+
+    function dateKey(date) {
+      return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+    }
+
+    function renderCalendar() {
+      const year = displayedMonth.getFullYear();
+      const month = displayedMonth.getMonth();
+      monthLabel.textContent = `${year}. ${String(month + 1).padStart(2, '0')}`;
+      previousMonth.disabled = year === today.getFullYear() && month === today.getMonth();
+      nextMonth.disabled = year === lastBookableDay.getFullYear() && month === lastBookableDay.getMonth();
+      daysElement.replaceChildren();
+
+      const firstDay = new Date(year, month, 1);
+      const gridStart = new Date(year, month, 1 - firstDay.getDay());
+      for (let index = 0; index < 42; index += 1) {
+        const date = new Date(gridStart);
+        date.setDate(gridStart.getDate() + index);
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'day';
+        button.textContent = date.getDate();
+        button.setAttribute('aria-label', `${date.getFullYear()}년 ${date.getMonth() + 1}월 ${date.getDate()}일`);
+
+        const outsideMonth = date.getMonth() !== month;
+        const unavailable = date < today || date > lastBookableDay;
+        if (outsideMonth) button.classList.add('outside');
+        if (dateKey(date) === dateKey(today)) button.classList.add('today');
+        if (selectedDate && dateKey(date) === dateKey(selectedDate)) {
+          button.classList.add('selected');
+          button.setAttribute('aria-pressed', 'true');
+        } else {
+          button.setAttribute('aria-pressed', 'false');
+        }
+        if (unavailable) {
+          button.classList.add('disabled');
+          button.disabled = true;
+        } else {
+          button.addEventListener('click', () => {
+            selectedDate = new Date(date);
+            startMinutes = null;
+            endMinutes = null;
+            startTime.textContent = '체크인';
+            endTime.textContent = '체크아웃';
+            startTime.disabled = false;
+            endTime.disabled = true;
+            updatePrice();
+            renderCalendar();
+          });
+        }
+        daysElement.append(button);
+      }
+    }
+
+    function formatTime(minutes) {
+      if (minutes === 1440) return '24:00';
+      const hour = Math.floor(minutes / 60);
+      const minute = minutes % 60;
+      const period = hour < 12 ? '오전' : '오후';
+      const displayHour = hour % 12 || 12;
+      return `${period} ${displayHour}시${minute ? ` ${String(minute).padStart(2, '0')}분` : ''}`;
+    }
+
+    function openTimeSheet(type) {
+      if (!selectedDate || (type === 'end' && startMinutes === null)) return;
+      activeTimeType = type;
+      sheetTitle.textContent = type === 'start' ? '체크인' : '체크아웃';
+      sheetHint.hidden = type !== 'start';
+      sheetSummary.hidden = type !== 'end';
+      sheetConfirm.hidden = type !== 'end';
+      sheetConfirm.disabled = type !== 'end' || pendingEndMinutes === null;
+      if (type === 'end') {
+        summaryStart.textContent = formatTime(startMinutes);
+        pendingEndMinutes = endMinutes;
+      } else {
+        pendingEndMinutes = null;
+      }
+      sheetOptions.replaceChildren();
+
+      const firstOption = type === 'start' ? 480 : startMinutes;
+      const lastOption = type === 'start' ? 1260 : 1440;
+      const selectedMinutes = type === 'start' ? startMinutes : pendingEndMinutes;
+
+      for (let minutes = firstOption; minutes <= lastOption; minutes += 60) {
+        const option = document.createElement('button');
+        option.type = 'button';
+        option.className = 'sheet-option';
+        const label = document.createElement('span');
+        label.textContent = formatTime(minutes);
+        option.append(label);
+        option.dataset.minutes = String(minutes);
+        option.setAttribute('aria-pressed', String(minutes === selectedMinutes));
+
+        if (type === 'end' && minutes === startMinutes) {
+          const badge = document.createElement('span');
+          badge.className = 'start-badge';
+          badge.textContent = '시작';
+          option.append(badge);
+          option.disabled = true;
+        } else if (type === 'end' && minutes < startMinutes + minimumBookingMinutes) {
+          const note = document.createElement('span');
+          note.className = 'option-meta';
+          note.textContent = `ⓘ 최소 ${minimumBookingMinutes / 60}시간부터 가능`;
+          option.append(note);
+          option.disabled = true;
+        } else {
+          option.addEventListener('click', () => {
+          if (activeTimeType === 'start') {
+            startMinutes = minutes;
+            endMinutes = null;
+            pendingEndMinutes = null;
+            startTime.textContent = formatTime(startMinutes);
+            endTime.textContent = '체크아웃';
+            endTime.disabled = false;
+            updatePrice();
+            openTimeSheet('end');
+          } else {
+            pendingEndMinutes = minutes;
+            sheetConfirm.disabled = false;
+            sheetOptions.querySelectorAll('.sheet-option').forEach(item => {
+              item.setAttribute('aria-pressed', String(Number(item.dataset.minutes) === minutes));
+            });
+          }
+          });
+        }
+        sheetOptions.append(option);
+      }
+
+      timeSheet.hidden = false;
+      if (type === 'start') {
+        const selectedOption = sheetOptions.querySelector('[aria-pressed="true"]');
+        if (selectedOption) selectedOption.scrollIntoView({ block: 'center' });
+      } else {
+        const startOption = sheetOptions.querySelector('.start-badge');
+        if (startOption) startOption.parentElement.scrollIntoView({ block: 'start' });
+      }
+    }
+
+    function updatePrice() {
+      const submitButton = document.getElementById('submit');
+      const extraPeople = Math.max(0, people - 4);
+      extraPeopleNote.hidden = extraPeople === 0;
+      if (extraPeople > 0) {
+        const hasDuration = startMinutes !== null && endMinutes !== null;
+        const durationText = hasDuration
+          ? `5,000원 × ${(endMinutes - startMinutes) / 60}시간`
+          : '시간당 5,000원';
+        extraPeopleText.textContent = `${extraPeople}명이 초과되어 한 명당 ${durationText}이 추가돼요.`;
+      }
+      if (!selectedDate || startMinutes === null || endMinutes === null) {
+        totalPrice.textContent = '-';
+        submitButton.disabled = true;
+        return;
+      }
+      const hours = (endMinutes - startMinutes) / 60;
+      const amount = (70000 + extraPeople * 5000) * hours;
+      totalPrice.textContent = amount.toLocaleString('ko-KR');
+      submitButton.disabled = false;
+    }
+
+    document.getElementById('back').addEventListener('click', () => {
+      if (window.history.length > 1) window.history.back();
+      else window.location.href = 'studio-homepage.html';
+    });
+
+    previousMonth.addEventListener('click', () => {
+      displayedMonth = new Date(displayedMonth.getFullYear(), displayedMonth.getMonth() - 1, 1);
+      renderCalendar();
+    });
+
+    nextMonth.addEventListener('click', () => {
+      displayedMonth = new Date(displayedMonth.getFullYear(), displayedMonth.getMonth() + 1, 1);
+      renderCalendar();
+    });
+
+    startTime.addEventListener('click', () => openTimeSheet('start'));
+    endTime.addEventListener('click', () => openTimeSheet('end'));
+    sheetConfirm.addEventListener('click', () => {
+      if (pendingEndMinutes === null) return;
+      endMinutes = pendingEndMinutes;
+      endTime.textContent = formatTime(endMinutes);
+      timeSheet.hidden = true;
+      updatePrice();
+    });
+    timeSheet.addEventListener('click', event => {
+      if (event.target === timeSheet) timeSheet.hidden = true;
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && !timeSheet.hidden) timeSheet.hidden = true;
+    });
+    decreasePeople.addEventListener('click', () => {
+      people = Math.max(1, people - 1);
+      peopleCount.textContent = people;
+      decreasePeople.disabled = people === 1;
+      updatePrice();
+    });
+    document.getElementById('increase-people').addEventListener('click', () => {
+      people += 1;
+      peopleCount.textContent = people;
+      decreasePeople.disabled = people === 1;
+      updatePrice();
+    });
+    document.getElementById('submit').addEventListener('click', () => {
+      if (!selectedDate || startMinutes === null || endMinutes === null) return;
+      const amount = (70000 + Math.max(0, people - 4) * 5000) * ((endMinutes - startMinutes) / 60);
+      const params = new URLSearchParams({
+        date: dateKey(selectedDate),
+        checkin: String(startMinutes),
+        checkout: String(endMinutes),
+        people: String(people),
+        amount: String(amount)
+      });
+      window.location.href = `reservation-details.html?${params.toString()}`;
+    });
+
+    decreasePeople.disabled = true;
+    renderCalendar();
+  </script>
+</body>
+</html>
