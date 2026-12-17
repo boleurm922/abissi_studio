@@ -190,6 +190,18 @@
 
     .viewer-arrow { transition: opacity .4s ease; }
     .viewer-arrow.hidden { opacity: 0; pointer-events: none; }
+
+    /* 컴퓨터(넓은 화면): 사진 전체가 보이게 맞추고, 손가락으로 넘길 수 없으니 화살표는 계속 보여요 */
+    @media (min-width: 700px) {
+      .viewer-image {
+        width: auto;
+        max-width: 100%;
+        object-fit: contain;
+      }
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .viewer-arrow.hidden { opacity: 1; pointer-events: auto; }
+    }
     .viewer-previous { left: 16px; top: 50%; transform: translateY(-50%); }
     .viewer-next { right: 16px; top: 50%; transform: translateY(-50%); }
     .viewer-close { top: 16px; right: 16px; }
