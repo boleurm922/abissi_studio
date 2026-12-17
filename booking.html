@@ -766,7 +766,11 @@
           : overlapsBooking(startMinutes, minutes)) {
           const note = document.createElement('span');
           note.className = 'option-meta';
-          note.textContent = '예약 마감';
+          // 그 시간 자체가 다른 예약과 겹치면 '예약 마감',
+          // 시간은 비어 있지만 다음 예약 전까지 3시간이 안 되면 '3시간 이용 불가'
+          note.textContent = type === 'start' && !overlapsBooking(minutes, minutes + 1)
+            ? `${minimumBookingMinutes / 60}시간 이용 불가`
+            : '예약 마감';
           option.append(note);
           option.disabled = true;
         } else {
