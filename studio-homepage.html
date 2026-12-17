@@ -147,7 +147,30 @@
       place-items: center;
     }
 
+    .viewer-track {
+      position: absolute;
+      top: 0;
+      left: 0;
+      display: flex;
+      width: 300%;
+      height: 100%;
+      transform: translateX(-33.3333%);
+      will-change: transform;
+    }
+
+    .viewer-track.sliding { transition: transform .28s ease-out; }
+
+    .viewer-slide {
+      display: grid;
+      flex: 0 0 33.3333%;
+      height: 100%;
+      place-items: center;
+      overflow: hidden;
+    }
+
     .viewer-image {
+      -webkit-user-drag: none;
+      user-select: none;
       display: block;
       width: 100vw;
       height: auto;
@@ -483,7 +506,11 @@
 
   <dialog class="photo-viewer" id="photo-viewer" aria-label="스튜디오 사진 크게 보기">
     <div class="viewer-frame">
-      <img class="viewer-image" id="viewer-image" alt="">
+      <div class="viewer-track" id="viewer-track">
+        <div class="viewer-slide"><img class="viewer-image" id="viewer-image-prev" alt="" aria-hidden="true" draggable="false"></div>
+        <div class="viewer-slide"><img class="viewer-image" id="viewer-image" alt="" draggable="false"></div>
+        <div class="viewer-slide"><img class="viewer-image" id="viewer-image-next" alt="" aria-hidden="true" draggable="false"></div>
+      </div>
       <button class="viewer-arrow viewer-previous" id="viewer-previous" type="button" aria-label="이전 사진">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
       </button>
@@ -569,6 +596,8 @@
       galleryCount.textContent = `${activePhoto + 1} / ${photos.length}`;
       viewerImage.src = source;
       viewerImage.alt = alt;
+      document.getElementById('viewer-image-prev').src = galleryPrev.src;
+      document.getElementById('viewer-image-next').src = galleryNext.src;
       viewerCount.textContent = `${activePhoto + 1} / ${photos.length}`;
     }
 
@@ -578,8 +607,8 @@
 
     document.getElementById('gallery-previous').addEventListener('click', () => slideTo(-1));
     document.getElementById('gallery-next').addEventListener('click', () => slideTo(1));
-    document.getElementById('viewer-previous').addEventListener('click', () => movePhoto(-1));
-    document.getElementById('viewer-next').addEventListener('click', () => movePhoto(1));
+    document.getElementById('viewer-previous').addEventListener('click', () => viewerSlideTo(-1));
+    document.getElementById('viewer-next').addEventListener('click', () => viewerSlideTo(1));
     document.getElementById('viewer-close').addEventListener('click', () => viewer.close());
 
     galleryPhoto.addEventListener('click', () => {
@@ -601,88 +630,71 @@
       if (event.target === viewer) viewer.close();
     });
 
-    function enableSwipe(element, onSwipe) {
-      let startPoint = null;
+    // 사진이 손가락을 따라 움직이다가 놓으면 다음/이전 사진으로 넘어가요 (첫 화면, 확대 화면 공통)
+    function makeSlider(area, track, onDragEnd) {
+      let drag = null;
+      let sliding = false;
 
-      element.addEventListener('pointerdown', (event) => {
-        if (event.pointerType === 'mouse') return;
-        startPoint = { x: event.clientX, y: event.clientY };
-      });
-
-      element.addEventListener('pointerup', (event) => {
-        if (!startPoint) return;
-        const distanceX = event.clientX - startPoint.x;
-        const distanceY = event.clientY - startPoint.y;
-        startPoint = null;
-
-        if (Math.abs(distanceX) < 45 || Math.abs(distanceX) <= Math.abs(distanceY)) return;
-        onSwipe(distanceX < 0 ? 1 : -1);
-      });
-
-      element.addEventListener('pointercancel', () => {
-        startPoint = null;
-      });
-    }
-
-    // 첫 화면 사진: 손가락을 따라 움직이다가 놓으면 다음/이전 사진으로 넘어가요
-    const galleryTrack = document.getElementById('gallery-track');
-    let drag = null;
-    let sliding = false;
-
-    function setTrack(offsetPx, animate) {
-      galleryTrack.classList.toggle('sliding', animate);
-      galleryTrack.style.transform = `translateX(calc(-33.3333% + ${offsetPx}px))`;
-    }
-
-    function slideTo(direction) {
-      if (sliding) return;
-      if (!direction) { setTrack(0, true); return; }
-      sliding = true;
-      setTrack(-direction * galleryPhoto.clientWidth, true);
-      const finish = () => {
-        galleryTrack.removeEventListener('transitionend', finish);
-        clearTimeout(fallback);
-        movePhoto(direction);
-        setTrack(0, false);
-        sliding = false;
-      };
-      const fallback = setTimeout(finish, 400);
-      galleryTrack.addEventListener('transitionend', finish);
-    }
-
-    galleryPhoto.addEventListener('touchstart', (event) => {
-      if (sliding || event.touches.length !== 1) return;
-      const touch = event.touches[0];
-      drag = { x: touch.clientX, y: touch.clientY, dx: 0, horizontal: null };
-    }, { passive: true });
-
-    galleryPhoto.addEventListener('touchmove', (event) => {
-      if (!drag) return;
-      const touch = event.touches[0];
-      const dx = touch.clientX - drag.x;
-      const dy = touch.clientY - drag.y;
-      if (drag.horizontal === null && (Math.abs(dx) > 6 || Math.abs(dy) > 6)) {
-        drag.horizontal = Math.abs(dx) > Math.abs(dy);
+      function setTrack(offsetPx, animate) {
+        track.classList.toggle('sliding', animate);
+        track.style.transform = `translateX(calc(-33.3333% + ${offsetPx}px))`;
       }
-      if (!drag.horizontal) return;
-      if (event.cancelable) event.preventDefault();
-      drag.dx = dx;
-      setTrack(dx, false);
-    }, { passive: false });
 
-    function endDrag() {
-      if (!drag) return;
-      const { dx, horizontal } = drag;
-      drag = null;
-      if (!horizontal) return;
+      function slideTo(direction) {
+        if (sliding) return;
+        if (!direction) { setTrack(0, true); return; }
+        sliding = true;
+        setTrack(-direction * area.clientWidth, true);
+        const finish = () => {
+          track.removeEventListener('transitionend', finish);
+          clearTimeout(fallback);
+          movePhoto(direction);
+          setTrack(0, false);
+          sliding = false;
+        };
+        const fallback = setTimeout(finish, 400);
+        track.addEventListener('transitionend', finish);
+      }
+
+      area.addEventListener('touchstart', (event) => {
+        if (sliding || event.touches.length !== 1) return;
+        const touch = event.touches[0];
+        drag = { x: touch.clientX, y: touch.clientY, dx: 0, horizontal: null };
+      }, { passive: true });
+
+      area.addEventListener('touchmove', (event) => {
+        if (!drag) return;
+        const touch = event.touches[0];
+        const dx = touch.clientX - drag.x;
+        const dy = touch.clientY - drag.y;
+        if (drag.horizontal === null && (Math.abs(dx) > 6 || Math.abs(dy) > 6)) {
+          drag.horizontal = Math.abs(dx) > Math.abs(dy);
+        }
+        if (!drag.horizontal) return;
+        if (event.cancelable) event.preventDefault();
+        drag.dx = dx;
+        setTrack(dx, false);
+      }, { passive: false });
+
+      function endDrag() {
+        if (!drag) return;
+        const { dx, horizontal } = drag;
+        drag = null;
+        if (!horizontal) return;
+        if (onDragEnd) onDragEnd();
+        const threshold = Math.min(60, area.clientWidth * 0.2);
+        slideTo(Math.abs(dx) > threshold ? (dx < 0 ? 1 : -1) : 0);
+      }
+      area.addEventListener('touchend', endDrag);
+      area.addEventListener('touchcancel', endDrag);
+      return slideTo;
+    }
+
+    const slideTo = makeSlider(galleryPhoto, document.getElementById('gallery-track'), () => {
       ignoreGalleryClick = true;
       window.setTimeout(() => { ignoreGalleryClick = false; }, 400);
-      const threshold = Math.min(60, galleryPhoto.clientWidth * 0.2);
-      slideTo(Math.abs(dx) > threshold ? (dx < 0 ? 1 : -1) : 0);
-    }
-    galleryPhoto.addEventListener('touchend', endDrag);
-    galleryPhoto.addEventListener('touchcancel', endDrag);
-    enableSwipe(viewerImage, movePhoto);
+    });
+    const viewerSlideTo = makeSlider(viewer, document.getElementById('viewer-track'));
 
     window.addEventListener('keydown', (event) => {
       if (!viewer.open) return;
