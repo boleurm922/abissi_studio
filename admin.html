@@ -161,6 +161,13 @@
     .bubble-wrap { background: #f7f6f3; border-radius: 16px; padding: 20px 16px; min-height: 320px; }
     .bubble { background: #e9e9eb; border-radius: 18px; padding: 12px 14px; max-width: 300px; font-size: 13px; line-height: 1.65; white-space: pre-line; word-break: keep-all; overflow-wrap: anywhere; }
 
+    .form-grid { margin-top: 28px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 20px; }
+    .form-grid .full { grid-column: 1 / -1; }
+    .field select { height: 46px; padding: 0 12px; border: 1px solid #d9d6cf; border-radius: 10px; font-size: 15px; background: #fff; }
+    .field .help { font-size: 12px; color: #6b6b6b; }
+    .warn { background: #fdf3e7; color: #7a4a12; border-radius: 10px; padding: 12px 14px; font-size: 14px; line-height: 1.6; }
+    .seg.wide { display: grid; width: 100%; }
+    @media (max-width: 700px) { .form-grid { grid-template-columns: 1fr; } }
     .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #171717; color: #fff; padding: 12px 18px; border-radius: 10px; font-size: 14px; z-index: 10; }
     .loading { padding: 60px 0; text-align: center; color: #6b6b6b; }
 
@@ -313,6 +320,7 @@
     async function route() {
       const { data: { session } } = await sb.auth.getSession();
       if (!session) return renderLogin();
+      if (location.hash === '#/new') return renderNew();
       const match = location.hash.match(/^#\/r\/(\d+)(\/message)?$/);
       if (!match) return renderCalendar();
       const row = await getRow(Number(match[1]));
@@ -396,7 +404,8 @@
           h('button', { type: 'button', class: 'icon-btn', 'aria-label': '다음 달', html: ICON.next, onClick: () => { state.month = new Date(y, m + 1, 1); renderCalendar(); } }),
           h('button', { type: 'button', class: 'pill-btn', onClick: () => { state.month = new Date(now.getFullYear(), now.getMonth(), 1); state.selected = todayKey; renderCalendar(); } }, '오늘'),
           h('div', { class: 'right' },
-            h('button', { type: 'button', class: 'pill-btn', onClick: renderCalendar }, '새로고침')
+            h('button', { type: 'button', class: 'pill-btn', onClick: renderCalendar }, '새로고침'),
+            h('a', { href: '#/new', class: 'btn primary small', style: 'border-radius:18px' }, '+ 일정 추가하기')
           )
         ),
         h('div', { class: 'weekdays', 'aria-hidden': 'true' }, WEEKDAYS.map(w => h('span', {}, w))),
@@ -548,6 +557,129 @@
         renderDetail(updated);
         window.scrollTo(0, y);
       }
+    }
+
+    // ---------- 일정 직접 추가 ----------
+    function renderNew() {
+      const timeOptions = (from, to, selected) => {
+        const list = [];
+        for (let m = from; m <= to; m += 30) list.push(h('option', { value: String(m), selected: m === selected }, fmtTime(m)));
+        return list;
+      };
+      const date = h('input', { id: 'n-date', type: 'date', required: true, value: state.selected });
+      const start = h('select', { id: 'n-start' }, timeOptions(360, 1410, 660));
+      const end = h('select', { id: 'n-end' }, timeOptions(390, 1440, 840));
+      const company = h('input', { id: 'n-company', type: 'text', maxlength: '80', required: true, placeholder: '업체명(담당자)' });
+      const phone = h('input', { id: 'n-phone', type: 'tel', maxlength: '20', placeholder: '010-0000-0000' });
+      const people = h('input', { id: 'n-people', type: 'number', min: '1', max: '99', value: '4', required: true });
+      const vehicles = h('input', { id: 'n-vehicles', type: 'number', min: '0', max: '10', value: '0' });
+      const purpose = h('input', { id: 'n-purpose', type: 'text', maxlength: '80', placeholder: '예: 패션/화보 > 룩북' });
+      const receipt = h('select', { id: 'n-receipt' },
+        h('option', { value: 'none' }, '발행 안 함'),
+        h('option', { value: 'invoice' }, '세금계산서'),
+        h('option', { value: 'cash' }, '현금영수증'));
+      const discount = h('input', { id: 'n-discount', type: 'number', min: '0', step: '1000', value: '0' });
+      const memo = h('textarea', { id: 'n-memo', maxlength: '1000', placeholder: '예: 카톡으로 받은 예약' });
+      let status = 'pending';
+      const statusButtons = [['pending', '입금 대기'], ['confirmed', '예약 확정']].map(([value, label]) =>
+        h('button', { type: 'button', class: `s-${value}`, 'aria-pressed': String(value === status), onClick: () => {
+          status = value;
+          statusButtons.forEach(b => b.setAttribute('aria-pressed', String(b.classList.contains(`s-${value}`))));
+        } }, label));
+      const summary = h('div', { class: 'bill' });
+      const warning = h('div', { class: 'warn', role: 'status', hidden: true });
+      const saveButton = h('button', { class: 'btn primary', type: 'submit', style: 'width:100%;height:52px;font-size:16px' }, '예약 추가하기');
+
+      function amounts() {
+        const s = Number(start.value), e = Number(end.value);
+        const hours = Math.max(0, (e - s) / 60);
+        const base = Math.round(70000 * hours);
+        const extra = Math.round(Math.max(0, Number(people.value || 0) - 4) * 5000 * hours);
+        const disc = Math.max(0, Math.min(Number(discount.value) || 0, base + extra));
+        const sub = base + extra - disc;
+        const vat = receipt.value === 'none' ? 0 : Math.round(sub * 0.1);
+        return { s, e, hours, base, extra, disc, sub, vat, total: sub + vat };
+      }
+      function updateSummary() {
+        const a = amounts();
+        summary.replaceChildren(
+          h('div', { class: 'row' }, h('span', {}, `${a.hours}시간 (시간당 70,000원)`), h('span', {}, won(a.base))),
+          a.extra ? h('div', { class: 'row' }, h('span', {}, `추가 인원 ${Number(people.value) - 4}명`), h('span', {}, won(a.extra))) : null,
+          a.disc ? h('div', { class: 'row' }, h('span', {}, '할인'), h('span', { style: 'color:#b4483c' }, `-${won(a.disc)}`)) : null,
+          a.vat ? h('div', { class: 'row' }, h('span', {}, '부가세 10%'), h('span', {}, won(a.vat))) : null,
+          h('div', { class: 'final' }, h('span', {}, '최종 결제 금액'), h('span', {}, won(a.total)))
+        );
+      }
+      async function checkOverlap() {
+        const a = amounts();
+        warning.hidden = true;
+        if (!date.value || a.e <= a.s) return [];
+        const { data } = await sb.from('reservations').select('company, checkin, checkout')
+          .eq('shoot_date', date.value).in('status', ['new', 'pending', 'confirmed']);
+        const clashes = (data || []).filter(r => a.s < r.checkout + 30 && a.e > r.checkin - 30);
+        if (clashes.length) {
+          warning.textContent = `이 시간에 다른 예약이 있어요: ${clashes.map(r => `${r.company} ${fmtTime(r.checkin)}~${fmtTime(r.checkout)}`).join(', ')} (예약 사이 30분 간격 포함)`;
+          warning.hidden = false;
+        }
+        return clashes;
+      }
+      [start, end, people, discount, receipt].forEach(el => el.addEventListener('input', updateSummary));
+      [date, start, end].forEach(el => el.addEventListener('change', checkOverlap));
+
+      const form = h('form', { onSubmit: async event => {
+        event.preventDefault();
+        const a = amounts();
+        if (a.e <= a.s) { toast('끝 시간이 시작 시간보다 늦어야 해요.'); end.focus(); return; }
+        if (!company.value.trim()) { toast('업체명을 입력해주세요.'); company.focus(); return; }
+        const clashes = await checkOverlap();
+        if (clashes.length && !confirm('같은 시간에 다른 예약이 있어요. 그래도 추가할까요?')) return;
+        saveButton.disabled = true;
+        const { data, error } = await sb.from('reservations').insert({
+          status, shoot_date: date.value, checkin: a.s, checkout: a.e,
+          people: Number(people.value), vehicles: Number(vehicles.value) || 0,
+          company: company.value.trim(), phone: phone.value.trim() || '-',
+          purposes: purpose.value.trim() ? [purpose.value.trim()] : [],
+          receipt_type: receipt.value,
+          base_amount: a.base, extra_amount: a.extra, discount: a.disc, vat: a.vat, total: a.total,
+          admin_memo: ['[직접 추가]', memo.value.trim()].filter(Boolean).join(' ')
+        }).select().single();
+        saveButton.disabled = false;
+        if (error) { toast('저장하지 못했어요. 입력 내용을 확인해주세요.'); return; }
+        state.byId[data.id] = data;
+        state.selected = data.shoot_date;
+        state.month = new Date(parseKey(data.shoot_date).getFullYear(), parseKey(data.shoot_date).getMonth(), 1);
+        toast('예약을 추가했어요.');
+        location.hash = `#/r/${data.id}`;
+      } },
+        h('div', { class: 'form-grid' },
+          h('label', { class: 'field full', for: 'n-date' }, '날짜', date),
+          h('label', { class: 'field', for: 'n-start' }, '시작 시간', start),
+          h('label', { class: 'field', for: 'n-end' }, '끝 시간', end),
+          h('div', { class: 'full' }, warning),
+          h('label', { class: 'field', for: 'n-company' }, '업체명(담당자)', company),
+          h('label', { class: 'field', for: 'n-phone' }, '연락처', phone),
+          h('label', { class: 'field', for: 'n-people' }, '인원', people),
+          h('label', { class: 'field', for: 'n-vehicles' }, '차량', vehicles),
+          h('label', { class: 'field full', for: 'n-purpose' }, '촬영 목적 (선택)', purpose),
+          h('label', { class: 'field', for: 'n-receipt' }, '세금계산서/현금영수증', receipt),
+          h('label', { class: 'field', for: 'n-discount' }, '할인 금액 (원)', discount),
+          h('div', { class: 'field full' }, h('span', {}, '상태'), h('div', { class: 'seg wide', role: 'group', 'aria-label': '예약 상태' }, statusButtons)),
+          h('label', { class: 'field full', for: 'n-memo' }, '메모 (선택)', memo)
+        ),
+        h('section', { class: 'block', style: 'margin-top:20px' }, h('h2', {}, '금액'), summary),
+        h('div', { style: 'margin-top:28px' }, saveButton)
+      );
+
+      shell(h('main', { class: 'wrap narrow' },
+        h('header', { class: 'page-head' },
+          h('a', { href: '#/', class: 'back', 'aria-label': '달력으로 돌아가기', html: ICON.back }),
+          h('h1', {}, '일정 추가하기')
+        ),
+        form
+      ));
+      updateSummary();
+      checkOverlap();
+      company.focus();
     }
 
     // ---------- 안내문 ----------
