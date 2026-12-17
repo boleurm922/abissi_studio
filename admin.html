@@ -180,6 +180,19 @@
       .info-cards { grid-template-columns: 1fr; gap: 10px; }
       .kv { grid-template-columns: 1fr; gap: 18px; }
       .to-box .when { margin-left: 0; }
+      /* 달력 위 줄: 제목·화살표·버튼을 한 줄에 */
+      .cal-bar { flex-wrap: nowrap; gap: 4px; white-space: nowrap; }
+      .cal-bar h1 { margin: 0; font-size: 19px; }
+      .cal-bar .icon-btn { width: 26px; height: 36px; }
+      .cal-bar .icon-btn svg { width: 20px; height: 20px; }
+      .cal-bar .pill-btn { padding: 0 10px; height: 34px; font-size: 12.5px; }
+      .cal-bar .right { gap: 4px; }
+      .cal-bar .btn.small { padding: 0 11px; height: 34px; font-size: 12.5px; }
+      .hide-m { display: none; }
+    }
+    @media (max-width: 380px) {
+      .cal-bar h1 { font-size: 17px; }
+      .cal-bar .pill-btn, .cal-bar .btn.small { padding: 0 8px; }
     }
   </style>
 </head>
@@ -407,7 +420,7 @@
           h('button', { type: 'button', class: 'pill-btn', onClick: () => { state.month = new Date(now.getFullYear(), now.getMonth(), 1); state.selected = todayKey; renderCalendar(); } }, '오늘'),
           h('div', { class: 'right' },
             h('button', { type: 'button', class: 'pill-btn', onClick: renderCalendar }, '새로고침'),
-            h('a', { href: '#/new', class: 'btn primary small', style: 'border-radius:18px' }, '+ 일정 추가하기')
+            h('a', { href: '#/new', class: 'btn primary small', style: 'border-radius:18px', html: '+ 일정 추가<span class="hide-m">하기</span>' })
           )
         ),
         h('div', { class: 'weekdays', 'aria-hidden': 'true' }, WEEKDAYS.map(w => h('span', {}, w))),
