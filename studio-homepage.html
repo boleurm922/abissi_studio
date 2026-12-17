@@ -49,8 +49,23 @@
       touch-action: pan-y;
     }
 
+    .gallery-track {
+      display: flex;
+      width: 300%;
+      height: 100%;
+      transform: translateX(-33.3333%);
+      will-change: transform;
+    }
+
+    .gallery-track.sliding {
+      transition: transform .28s ease-out;
+    }
+
     .gallery-photo img {
-      width: 100%;
+      flex: 0 0 33.3333%;
+      -webkit-user-drag: none;
+      user-select: none;
+      width: 33.3333%;
       height: 100%;
       display: block;
       object-fit: cover;
@@ -372,7 +387,11 @@
   <main class="page">
     <section class="gallery" id="gallery" aria-label="스튜디오 사진">
       <button class="gallery-photo" id="open-photo" type="button" aria-label="사진 크게 보기">
-        <img id="gallery-image" src="assets/studio-thumbnail.jpg" alt="아비시 스튜디오의 창가와 계단">
+        <span class="gallery-track" id="gallery-track">
+          <img id="gallery-image-prev" alt="" aria-hidden="true" draggable="false">
+          <img id="gallery-image" src="assets/studio-thumbnail.jpg" alt="아비시 스튜디오의 창가와 계단" draggable="false">
+          <img id="gallery-image-next" alt="" aria-hidden="true" draggable="false">
+        </span>
       </button>
       <button class="gallery-arrow gallery-previous" id="gallery-previous" type="button" aria-label="이전 사진">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
@@ -526,6 +545,8 @@
     ];
     const galleryPhoto = document.getElementById('open-photo');
     const galleryImage = document.getElementById('gallery-image');
+    const galleryPrev = document.getElementById('gallery-image-prev');
+    const galleryNext = document.getElementById('gallery-image-next');
     const galleryCount = document.getElementById('gallery-count');
     const viewer = document.getElementById('photo-viewer');
     const viewerImage = document.getElementById('viewer-image');
@@ -542,6 +563,8 @@
 
       galleryImage.src = source;
       galleryImage.alt = alt;
+      galleryPrev.src = photos[(activePhoto - 1 + photos.length) % photos.length];
+      galleryNext.src = photos[(activePhoto + 1) % photos.length];
       galleryCount.textContent = `${activePhoto + 1} / ${photos.length}`;
       viewerImage.src = source;
       viewerImage.alt = alt;
@@ -552,8 +575,8 @@
       showPhoto(activePhoto + amount);
     }
 
-    document.getElementById('gallery-previous').addEventListener('click', () => movePhoto(-1));
-    document.getElementById('gallery-next').addEventListener('click', () => movePhoto(1));
+    document.getElementById('gallery-previous').addEventListener('click', () => slideTo(-1));
+    document.getElementById('gallery-next').addEventListener('click', () => slideTo(1));
     document.getElementById('viewer-previous').addEventListener('click', () => movePhoto(-1));
     document.getElementById('viewer-next').addEventListener('click', () => movePhoto(1));
     document.getElementById('viewer-close').addEventListener('click', () => viewer.close());
@@ -595,11 +618,64 @@
       });
     }
 
-    enableSwipe(galleryPhoto, (direction) => {
+    // 첫 화면 사진: 손가락을 따라 움직이다가 놓으면 다음/이전 사진으로 넘어가요
+    const galleryTrack = document.getElementById('gallery-track');
+    let drag = null;
+    let sliding = false;
+
+    function setTrack(offsetPx, animate) {
+      galleryTrack.classList.toggle('sliding', animate);
+      galleryTrack.style.transform = `translateX(calc(-33.3333% + ${offsetPx}px))`;
+    }
+
+    function slideTo(direction) {
+      if (sliding) return;
+      if (!direction) { setTrack(0, true); return; }
+      sliding = true;
+      setTrack(-direction * galleryPhoto.clientWidth, true);
+      const finish = () => {
+        galleryTrack.removeEventListener('transitionend', finish);
+        clearTimeout(fallback);
+        movePhoto(direction);
+        setTrack(0, false);
+        sliding = false;
+      };
+      const fallback = setTimeout(finish, 400);
+      galleryTrack.addEventListener('transitionend', finish);
+    }
+
+    galleryPhoto.addEventListener('touchstart', (event) => {
+      if (sliding || event.touches.length !== 1) return;
+      const touch = event.touches[0];
+      drag = { x: touch.clientX, y: touch.clientY, dx: 0, horizontal: null };
+    }, { passive: true });
+
+    galleryPhoto.addEventListener('touchmove', (event) => {
+      if (!drag) return;
+      const touch = event.touches[0];
+      const dx = touch.clientX - drag.x;
+      const dy = touch.clientY - drag.y;
+      if (drag.horizontal === null && (Math.abs(dx) > 6 || Math.abs(dy) > 6)) {
+        drag.horizontal = Math.abs(dx) > Math.abs(dy);
+      }
+      if (!drag.horizontal) return;
+      if (event.cancelable) event.preventDefault();
+      drag.dx = dx;
+      setTrack(dx, false);
+    }, { passive: false });
+
+    function endDrag() {
+      if (!drag) return;
+      const { dx, horizontal } = drag;
+      drag = null;
+      if (!horizontal) return;
       ignoreGalleryClick = true;
-      movePhoto(direction);
-      window.setTimeout(() => { ignoreGalleryClick = false; }, 300);
-    });
+      window.setTimeout(() => { ignoreGalleryClick = false; }, 400);
+      const threshold = Math.min(60, galleryPhoto.clientWidth * 0.2);
+      slideTo(Math.abs(dx) > threshold ? (dx < 0 ? 1 : -1) : 0);
+    }
+    galleryPhoto.addEventListener('touchend', endDrag);
+    galleryPhoto.addEventListener('touchcancel', endDrag);
     enableSwipe(viewerImage, movePhoto);
 
     window.addEventListener('keydown', (event) => {
