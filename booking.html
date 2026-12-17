@@ -324,6 +324,27 @@
       cursor: default;
     }
 
+    .booked-block {
+      position: relative;
+      margin: 4px 0;
+      border-radius: 10px;
+      background: #f1f1f1;
+    }
+    .booked-block .sheet-option:disabled { background: transparent; color: #b5b5b5; }
+    .booked-label {
+      position: absolute;
+      top: 50%;
+      right: 16px;
+      transform: translateY(-50%);
+      padding: 5px 12px;
+      border-radius: 14px;
+      background: #dedede;
+      color: #555;
+      font-size: 12px;
+      font-weight: 700;
+      pointer-events: none;
+    }
+
     .option-meta {
       flex: 0 0 auto;
       color: #999;
@@ -640,6 +661,12 @@
       return (bookedByDate[dateKey(selectedDate)] || []).some(slot =>
         start < slot.checkout + bookingGapMinutes && end > slot.checkin - bookingGapMinutes);
     }
+    // 간격 없이, 실제 예약 시간과 겹치는지만 봐요 ('예약중' 표시용)
+    function isOccupied(start, end) {
+      if (!selectedDate) return false;
+      return (bookedByDate[dateKey(selectedDate)] || []).some(slot =>
+        start < slot.checkout && end > slot.checkin);
+    }
     async function loadBookedSlots() {
       if (!window.AbissiApi || !window.AbissiApi.isReady()) return;
       try {
@@ -739,7 +766,9 @@
       const lastOption = type === 'start' ? 1260 : 1440;
       const selectedMinutes = type === 'start' ? startMinutes : pendingEndMinutes;
 
+      let bookedBlock = null;
       for (let minutes = firstOption; minutes <= lastOption; minutes += 60) {
+        let occupied = false;
         const option = document.createElement('button');
         option.type = 'button';
         option.className = 'sheet-option';
@@ -764,15 +793,11 @@
         } else if (type === 'start'
           ? overlapsBooking(minutes, minutes + minimumBookingMinutes)
           : overlapsBooking(startMinutes, minutes)) {
-          const note = document.createElement('span');
-          note.className = 'option-meta';
-          // 그 시간 자체가 다른 예약과 겹치면 '예약 마감',
-          // 시간은 비어 있지만 다음 예약 전까지 3시간이 안 되면 '3시간 이용 불가'
-          note.textContent = type === 'start' && !overlapsBooking(minutes, minutes + 1)
-            ? `${minimumBookingMinutes / 60}시간 이용 불가`
-            : '예약 마감';
-          option.append(note);
           option.disabled = true;
+          // 실제로 다른 예약이 있는 시간은 하나의 '예약중' 칸으로 묶어서 보여줘요
+          occupied = type === 'start'
+            ? isOccupied(minutes, minutes + 60)
+            : isOccupied(minutes - 60, minutes);
         } else {
           option.addEventListener('click', () => {
           if (activeTimeType === 'start') {
@@ -793,7 +818,21 @@
           }
           });
         }
-        sheetOptions.append(option);
+        if (occupied) {
+          if (!bookedBlock) {
+            bookedBlock = document.createElement('div');
+            bookedBlock.className = 'booked-block';
+            const tag = document.createElement('span');
+            tag.className = 'booked-label';
+            tag.textContent = '예약중';
+            bookedBlock.append(tag);
+            sheetOptions.append(bookedBlock);
+          }
+          bookedBlock.append(option);
+        } else {
+          bookedBlock = null;
+          sheetOptions.append(option);
+        }
       }
 
       timeSheet.hidden = false;
