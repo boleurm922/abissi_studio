@@ -143,6 +143,20 @@
     .day.disabled { color: #d7d7d7; cursor: default; }
     .day.today:not(.selected) { background: #f2f2f2; }
     .day.selected { background: #080808; color: #fff; }
+    .day { position: relative; }
+    .day.has-booking::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      bottom: -8px;
+      width: 8px;
+      height: 3px;
+      border-radius: 2px;
+      background: #3b82f6;
+      transform: translateX(-50%);
+    }
+    .day.bar-mid::after { width: 16px; }
+    .day.bar-long::after { width: 26px; }
     .day:focus-visible, button:focus-visible, select:focus-visible {
       outline: 2px solid #8e8067;
       outline-offset: 2px;
@@ -634,6 +648,7 @@
         (slots || []).forEach(slot => {
           (bookedByDate[slot.shoot_date] = bookedByDate[slot.shoot_date] || []).push(slot);
         });
+        renderCalendar();
       } catch (error) {
         document.getElementById('availability-notice').textContent =
           '예약 현황을 불러오지 못했어요. 신청 후 겹치는 시간이면 다시 안내드릴게요.';
@@ -668,6 +683,12 @@
           button.setAttribute('aria-pressed', 'true');
         } else {
           button.setAttribute('aria-pressed', 'false');
+        }
+        if (!outsideMonth && !unavailable && bookedByDate[dateKey(date)]) {
+          const bookedHours = bookedByDate[dateKey(date)]
+            .reduce((sum, slot) => sum + (slot.checkout - slot.checkin) / 60, 0);
+          button.classList.add('has-booking', bookedHours <= 3 ? 'bar-short' : bookedHours <= 6 ? 'bar-mid' : 'bar-long');
+          button.setAttribute('aria-label', `${button.getAttribute('aria-label')}, 예약 있음`);
         }
         if (unavailable) {
           button.classList.add('disabled');
