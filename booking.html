@@ -331,6 +331,8 @@
       background: #f1f1f1;
     }
     .booked-block .sheet-option:disabled { background: transparent; color: #b5b5b5; }
+    .booked-block.cleaning { background: #fff; border: 1px dashed #cfcfcf; }
+    .booked-block.cleaning .booked-label { background: #f1f1f1; color: #777; }
     .booked-label {
       position: absolute;
       top: 50%;
@@ -667,6 +669,13 @@
       return (bookedByDate[dateKey(selectedDate)] || []).some(slot =>
         start < slot.checkout && end > slot.checkin);
     }
+    // 예약 바로 앞뒤 30분(청소 시간)에 걸치는지
+    function isCleaning(start, end) {
+      if (!selectedDate) return false;
+      return (bookedByDate[dateKey(selectedDate)] || []).some(slot =>
+        (start < slot.checkout + bookingGapMinutes && end > slot.checkout) ||
+        (start < slot.checkin && end > slot.checkin - bookingGapMinutes));
+    }
     async function loadBookedSlots() {
       if (!window.AbissiApi || !window.AbissiApi.isReady()) return;
       try {
@@ -768,7 +777,7 @@
 
       let bookedBlock = null;
       for (let minutes = firstOption; minutes <= lastOption; minutes += 60) {
-        let occupied = false;
+        let occupied = null;
         const option = document.createElement('button');
         option.type = 'button';
         option.className = 'sheet-option';
@@ -794,10 +803,10 @@
           ? overlapsBooking(minutes, minutes + minimumBookingMinutes)
           : overlapsBooking(startMinutes, minutes)) {
           option.disabled = true;
-          // 실제로 다른 예약이 있는 시간은 하나의 '예약중' 칸으로 묶어서 보여줘요
-          occupied = type === 'start'
-            ? isOccupied(minutes, minutes + 60)
-            : isOccupied(minutes - 60, minutes);
+          // 실제로 다른 예약이 있는 시간은 '예약중', 예약 앞뒤 30분이 걸치는 시간은 '클리닝타임' 칸으로 묶어요
+          const slotStart = type === 'start' ? minutes : minutes - 60;
+          if (isOccupied(slotStart, slotStart + 60)) occupied = '예약중';
+          else if (isCleaning(slotStart, slotStart + 60)) occupied = '클리닝타임';
         } else {
           option.addEventListener('click', () => {
           if (activeTimeType === 'start') {
@@ -819,12 +828,13 @@
           });
         }
         if (occupied) {
-          if (!bookedBlock) {
+          if (!bookedBlock || bookedBlock.dataset.kind !== occupied) {
             bookedBlock = document.createElement('div');
-            bookedBlock.className = 'booked-block';
+            bookedBlock.className = occupied === '예약중' ? 'booked-block' : 'booked-block cleaning';
+            bookedBlock.dataset.kind = occupied;
             const tag = document.createElement('span');
             tag.className = 'booked-label';
-            tag.textContent = '예약중';
+            tag.textContent = occupied;
             bookedBlock.append(tag);
             sheetOptions.append(bookedBlock);
           }
