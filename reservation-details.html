@@ -689,6 +689,26 @@
       if (payButton.disabled) return;
       sessionStorage.setItem('abissiReservationCompany', companyContact.value.trim());
       sessionStorage.setItem('abissiReservationPhone', contactPhone.value.trim());
+      const isInvoice = receiptType === '세금계산서 발급';
+      const isCash = receiptType === '현금영수증 발급';
+      sessionStorage.setItem('abissiReservationDetails', JSON.stringify({
+        company: companyContact.value.trim(),
+        phone: contactPhone.value.trim(),
+        purposes: [...contents].filter(label => label !== '직접 입력')
+          .concat(contents.has('직접 입력') ? ['직접 입력'] : []),
+        purposeEtc: contents.has('직접 입력') ? directEntry.value.trim() : '',
+        vehicles: vehicleNumber,
+        businessNumber: isInvoice && !invoiceInfoDeferred ? businessNumber.value.trim() : '',
+        invoiceEmail: isInvoice && !invoiceInfoDeferred ? invoiceEmail.value.trim() : '',
+        invoiceLater: isInvoice && invoiceInfoDeferred,
+        cashReceiptNumber: isCash ? cashReceiptNumber.value.trim() : '',
+        cashReceiptPurpose: isCash ? receiptPurpose : '',
+        refundBank: bankName.value.trim(),
+        refundHolder: accountHolder.value.trim(),
+        refundAccount: accountNumber.value.trim(),
+        revisit: revisitType || '',
+        inquiry: document.getElementById('other-inquiry').value.trim()
+      }));
       const paymentParams = new URLSearchParams(window.location.search);
       paymentParams.set('receipt', receiptType === '발급 안함'
         ? 'none'

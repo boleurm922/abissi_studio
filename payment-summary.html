@@ -303,11 +303,12 @@
   </footer>
 
   <dialog class="completion-dialog" id="completion-dialog" aria-labelledby="completion-title">
-    <h2 id="completion-title">예약해주셔서 감사합니다.</h2>
-    <p>안내문이 발송되었습니다.</p>
+    <h2 id="completion-title">예약 신청이 접수됐어요.</h2>
+    <p id="completion-message">확인 후 입금 안내 문자를 보내드릴게요.</p>
     <button id="completion-close" type="button">확인</button>
   </dialog>
 
+  <script src="reservation-api.js"></script>
   <script>
     const params = new URLSearchParams(window.location.search);
     const selectedDate = params.get('date');
@@ -386,15 +387,52 @@
       else window.location.href = `reservation-details.html${window.location.search}`;
     });
 
-    payButton.addEventListener('click', () => {
-      if (payButton.disabled) return;
+    const completionTitle = document.getElementById('completion-title');
+    const completionMessage = document.getElementById('completion-message');
+    let submitted = false;
+
+    function showResult(title, message) {
+      completionTitle.textContent = title;
+      completionMessage.textContent = message;
       completionDialog.showModal();
       document.getElementById('completion-close').focus();
+    }
+
+    payButton.addEventListener('click', async () => {
+      if (payButton.disabled || submitted) return;
+      let details = null;
+      try { details = JSON.parse(sessionStorage.getItem('abissiReservationDetails')); } catch (error) { details = null; }
+      if (!details) {
+        showResult('예약 정보를 다시 입력해주세요.', '입력한 예약자 정보를 찾을 수 없어요. 이전 화면에서 다시 입력해주세요.');
+        return;
+      }
+
+      payButton.disabled = true;
+      payButton.textContent = '신청하는 중…';
+      try {
+        await window.AbissiApi.createReservation({
+          ...details,
+          date: selectedDate,
+          checkin,
+          checkout,
+          people,
+          receipt
+        });
+        submitted = true;
+        sessionStorage.removeItem('abissiReservationDetails');
+        payButton.textContent = '예약 신청 완료';
+        showResult('예약 신청이 접수됐어요.', '확인 후 입금 안내 문자를 보내드릴게요.');
+      } catch (error) {
+        payButton.disabled = false;
+        payButton.textContent = '예약 신청하기';
+        showResult('예약 신청을 완료하지 못했어요.', window.AbissiApi.messageFor(error));
+      }
     });
 
     document.getElementById('completion-close').addEventListener('click', () => {
       completionDialog.close();
-      payButton.focus();
+      if (submitted) window.location.href = 'studio-homepage.html';
+      else payButton.focus();
     });
 
   </script>

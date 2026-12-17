@@ -542,7 +542,7 @@
         <p>반려견 동반은 사전 동의가 필요해요. (1마리=1명)</p>
         <p>CCTV로 인원을 확인해요. 예약 인원 초과 시 추가 요금이 청구돼요.</p>
       </div>
-      <p class="notice">예약 가능 일정은 실제 캘린더 연동 후 확인할 수 있어요.</p>
+      <p class="notice" id="availability-notice">이미 예약된 시간은 선택할 수 없어요.</p>
     </section>
 
     <div class="time-sheet" id="time-sheet" hidden>
@@ -579,6 +579,7 @@
     </footer>
   </main>
 
+  <script src="reservation-api.js"></script>
   <script>
     const now = new Date();
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -615,6 +616,28 @@
 
     function dateKey(date) {
       return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+    }
+
+    // 이미 들어온 예약 (날짜별 [시작, 끝] 분 단위). 예약 사이에는 30분 간격을 둬요.
+    const bookingGapMinutes = 30;
+    const bookedByDate = {};
+    function overlapsBooking(start, end) {
+      if (!selectedDate) return false;
+      return (bookedByDate[dateKey(selectedDate)] || []).some(slot =>
+        start < slot.checkout + bookingGapMinutes && end > slot.checkin - bookingGapMinutes);
+    }
+    async function loadBookedSlots() {
+      if (!window.AbissiApi || !window.AbissiApi.isReady()) return;
+      try {
+        const slots = await window.AbissiApi.getBookedSlots(dateKey(today), dateKey(lastBookableDay));
+        Object.keys(bookedByDate).forEach(key => delete bookedByDate[key]);
+        (slots || []).forEach(slot => {
+          (bookedByDate[slot.shoot_date] = bookedByDate[slot.shoot_date] || []).push(slot);
+        });
+      } catch (error) {
+        document.getElementById('availability-notice').textContent =
+          '예약 현황을 불러오지 못했어요. 신청 후 겹치는 시간이면 다시 안내드릴게요.';
+      }
     }
 
     function renderCalendar() {
@@ -715,6 +738,14 @@
           const note = document.createElement('span');
           note.className = 'option-meta';
           note.textContent = `ⓘ 최소 ${minimumBookingMinutes / 60}시간부터 가능`;
+          option.append(note);
+          option.disabled = true;
+        } else if (type === 'start'
+          ? overlapsBooking(minutes, minutes + minimumBookingMinutes)
+          : overlapsBooking(startMinutes, minutes)) {
+          const note = document.createElement('span');
+          note.className = 'option-meta';
+          note.textContent = '예약 마감';
           option.append(note);
           option.disabled = true;
         } else {
@@ -829,6 +860,7 @@
 
     decreasePeople.disabled = true;
     renderCalendar();
+    loadBookedSlots();
   </script>
 </body>
 </html>
