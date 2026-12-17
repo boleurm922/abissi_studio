@@ -149,12 +149,11 @@
 
     .viewer-image {
       display: block;
-      width: auto;
+      width: 100vw;
       height: auto;
-      max-width: calc(100vw - 32px);
-      max-height: calc(100vh - 32px);
-      max-height: calc(100dvh - 32px);
-      object-fit: contain;
+      max-height: 100vh;
+      max-height: 100dvh;
+      object-fit: cover;
       touch-action: pan-y;
     }
 
@@ -166,6 +165,8 @@
       height: 44px;
     }
 
+    .viewer-arrow { transition: opacity .4s ease; }
+    .viewer-arrow.hidden { opacity: 0; pointer-events: none; }
     .viewer-previous { left: 16px; top: 50%; transform: translateY(-50%); }
     .viewer-next { right: 16px; top: 50%; transform: translateY(-50%); }
     .viewer-close { top: 16px; right: 16px; }
@@ -585,6 +586,11 @@
       if (ignoreGalleryClick) return;
       viewer.showModal();
       document.body.classList.add('viewer-open');
+      // 확대 화면의 넘기기 버튼은 처음에만 보였다가 1초 뒤 사라져요
+      const viewerArrows = viewer.querySelectorAll('.viewer-arrow');
+      viewerArrows.forEach(arrow => arrow.classList.remove('hidden'));
+      clearTimeout(viewer.arrowTimer);
+      viewer.arrowTimer = setTimeout(() => viewerArrows.forEach(arrow => arrow.classList.add('hidden')), 1000);
     });
 
     viewer.addEventListener('close', () => {
