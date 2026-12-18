@@ -197,17 +197,16 @@
     .rhead { padding: 10px 8px; color: #8a8a8a; font-size: 12px; font-weight: 600; }
     .rrow .sub { display: block; margin-top: 3px; color: #8a8a8a; font-size: 12.5px; }
     .rrow .main { font-weight: 600; }
+    .rrow .hrs { color: #8a8a8a; font-weight: 500; font-size: 12.5px; }
+    .rrow .nowrap { white-space: nowrap; }
     @media (max-width: 700px) {
-      .rhead { display: none; }
-      .rrow { grid-template-columns: 1fr auto; grid-template-areas: "stage applied" "date date" "who people"; gap: 6px 10px; padding: 14px 4px; }
-      .rrow > :nth-child(1) { grid-area: stage; }
-      .rrow > :nth-child(2) { grid-area: applied; text-align: right; color: #8a8a8a; font-size: 12.5px; }
-      .rrow > :nth-child(3) { grid-area: date; }
-      .rrow > :nth-child(4) { grid-area: who; }
-      .rrow > :nth-child(5) { grid-area: people; text-align: right; }
+      /* 휴대폰도 표처럼 한 줄에 나열 (좁으면 옆으로 밀어서 보기) */
+      .rtable { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0 -14px; padding: 0 14px; }
+      .rrow { grid-template-columns: 62px 64px 132px minmax(110px, 1fr) 52px; min-width: 470px; gap: 8px; padding: 12px 2px; font-size: 13px; }
+      .rhead { padding: 8px 2px; font-size: 11.5px; }
       .rrow > :nth-child(6) { display: none; }
-      .rrow > :nth-child(2) .sub { display: inline; margin-left: 4px; }
-      .rrow > :nth-child(2)::before { content: "신청 "; }
+      .rrow .sub { font-size: 11.5px; }
+      .rrow .chip { padding: 3px 7px; font-size: 11px; }
     }
 
     @media (max-width: 700px) {
@@ -573,7 +572,7 @@
             return h('a', { href: `#/r/${r.id}`, class: 'rrow' },
               h('span', {}, h('span', { class: `chip ${phase.cls}` }, phase.label)),
               h('span', {}, applied.date, applied.note ? h('span', { class: 'sub' }, applied.note) : null),
-              h('span', {}, h('span', { class: 'main' }, shortDate(r.shoot_date)), h('span', { class: 'sub' }, `${fmtTime(r.checkin)} ~ ${fmtTime(r.checkout)} (${hoursOf(r)}시간)`)),
+              h('span', {}, h('span', { class: 'main' }, shortDate(r.shoot_date), h('span', { class: 'hrs' }, ` · ${hoursOf(r)}시간`)), h('span', { class: 'sub nowrap' }, `${fmtTime(r.checkin)} ~ ${fmtTime(r.checkout)}`)),
               h('span', {}, h('span', { class: 'main' }, r.company || '-'), h('span', { class: 'sub' }, r.phone || '-')),
               h('span', {}, `${r.people}명`, h('span', { class: 'sub' }, `차량 ${r.vehicles || 0}대`)),
               h('span', { html: ICON.chev }));
