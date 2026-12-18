@@ -247,7 +247,36 @@
       .item-row.add.alba { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 56px; }
       .item-row input { font-size: 16px; }
     }
-    /* 예약 목록(데이터) */
+    .gw-wrap { overflow-x: auto; margin: 0 -4px; }
+    .gw-grid { display: grid; min-width: 100%; font-size: 13px; }
+    .gw-grid > * { padding: 9px 6px; border-bottom: 1px solid #eeece8; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .gw-grid .gh { color: #8a8a8a; font-size: 12px; font-weight: 600; border-bottom-color: #d9d6cf; }
+    .gw-grid .gh:first-child, .gw-grid .gm { text-align: center; font-weight: 600; color: #555; }
+    .gw-grid .gc { border: 0; border-bottom: 1px solid #eeece8; background: #fff; color: #555; font: inherit; font-size: 13px; cursor: pointer; min-height: 36px; -webkit-tap-highlight-color: transparent; }
+    .gw-grid .gc:active { background: #ede5fe; }
+    .gw-grid .gc.muted { color: #c4c2bd; }
+    .gw-grid .gt { font-weight: 700; color: #171717; }
+    .gw-grid .sel { background: #f3effe; }
+    .gw-grid .gm.sel { color: #6e40f0; }
+    .gw-grid .tot { background: #f7f6f3; font-weight: 700; color: #171717; border-bottom: 0; }
+    .grid-editor { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto; gap: 8px; align-items: center; margin-bottom: 12px; padding: 12px; border-radius: 12px; background: #fff; border: 1.5px solid #6e40f0; }
+    .grid-editor[hidden] { display: none; }
+    .grid-editor .ge-label { font-weight: 700; font-size: 15px; display: flex; flex-direction: column; }
+    .grid-editor .ge-label small { font-size: 11px; font-weight: 500; color: #6e40f0; }
+    .grid-editor input { height: 44px; min-width: 0; width: 100%; padding: 0 12px; border: 1px solid #d9d6cf; border-radius: 10px; font-size: 16px; text-align: right; font-weight: 600; }
+    .grid-editor .unit { color: #8a8a8a; font-size: 13px; }
+    .grid-editor .btn { height: 44px; padding: 0 12px; }
+    @media (max-width: 700px) {
+      .gw-grid { font-size: 11.5px; }
+      .gw-grid > * { padding: 9px 3px; }
+      .gw-grid .gc { font-size: 11.5px; }
+      .gw-grid .gh { font-size: 11px; }
+      .grid-editor { grid-template-columns: minmax(0, 1fr) auto; }
+      .grid-editor .ge-label { grid-column: 1 / -1; flex-direction: row; align-items: baseline; gap: 8px; }
+      .grid-editor input { grid-column: 1 / 2; }
+      .grid-editor .btn { grid-row: 3; }
+      .grid-editor .btn.primary { grid-column: 1 / 2; }
+    }    /* 예약 목록(데이터) */
     .list-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 18px 0 12px; }
     .list-tools select, .list-tools input { height: 40px; padding: 0 12px; border: 1px solid #d9d6cf; border-radius: 10px; background: #fff; font-size: 14px; }
     .list-tools input { flex: 1 1 180px; min-width: 0; }
@@ -774,6 +803,8 @@
       return '금액관리';
     }
     const TAB_KIND = { 관리비: '관리비', 알바비: '알바', 광고비: '광고비', 금액관리: '지출' };
+    const GWANRI_FIXED = ['인터넷'];          // 매달 같은 금액이지만 관리비 표에 보여요
+    const GWANRI_BASE = ['전기', '수도', '가스'];
 
     async function renderData() {
       shell(h('p', { class: 'loading' }, '불러오는 중…'));
@@ -810,9 +841,9 @@
           .reduce((sum, r) => sum + (r.total || 0), 0);
         const rows = expenses.filter(e => e.month === key);
         const counted = key <= thisYm;              // 매달 고정 금액은 지난달·이번 달까지만 더해요
-        const fixedSum = counted ? fixedFor(key).reduce((sum, [, a]) => sum + a, 0) : 0;
+        const fixed = counted ? fixedFor(key) : [];
         const tabs = Object.fromEntries(COST_TABS.map(t => [t, rows.filter(e => costTab(e) === t).reduce((sum, e) => sum + e.amount, 0)]));
-        tabs['금액관리'] += fixedSum;
+        fixed.forEach(([n, a]) => { tabs[GWANRI_FIXED.includes(n) ? '관리비' : '금액관리'] += a; });
         const out = COST_TABS.reduce((sum, t) => sum + tabs[t], 0);
         return { key, income, tabs, out, net: income - out, hasCost: counted || rows.length > 0 };
       }
@@ -962,7 +993,7 @@
         // 금액관리: 매달 고정 금액 + 기타 지출
         function fixedList() {
           const box = h('div', { class: 'item-list' });
-          const list = fixedFor(key);
+          const list = fixedFor(key).filter(([n]) => !GWANRI_FIXED.includes(n));
           list.forEach(([n, a]) => {
             const amt = amountInput(a, `${n} 금액`);
             amt.addEventListener('change', async () => {
@@ -988,11 +1019,84 @@
           return box;
         }
 
+        // 관리비: 1~12월 × 항목 표 (칸을 누르면 위에서 금액을 고쳐요)
+        function gwanriGrid() {
+          const nameOf = e => e.item || e.kind;
+          const yearRows = expenses.filter(e => costTab(e) === '관리비');
+          const extra = [...new Set([...yearRows.map(nameOf), ...(dataState.gwanriExtra || [])])]
+            .filter(n => !GWANRI_BASE.includes(n) && !GWANRI_FIXED.includes(n)).sort();
+          const cols = [...GWANRI_BASE, ...extra, ...GWANRI_FIXED];
+          const cellValue = (mk, name) => (GWANRI_FIXED.includes(name)
+            ? ((fixedFor(mk).find(([n]) => n === name) || [, 0])[1])
+            : yearRows.filter(e => e.month === mk && nameOf(e) === name).reduce((s, e) => s + e.amount, 0));
+          const counts = (mk, name) => !GWANRI_FIXED.includes(name) || mk <= thisYm;
+
+          const editor = h('form', { class: 'grid-editor', hidden: true });
+          function openEditor(mk, name) {
+            const mm = Number(mk.slice(5));
+            const isFixed = GWANRI_FIXED.includes(name);
+            const input = h('input', { type: 'text', inputmode: 'numeric', class: 'amt-in', placeholder: '0', value: comma(cellValue(mk, name)) || null, 'aria-label': `${mm}월 ${name}` });
+            editor.replaceChildren(
+              h('div', { class: 'ge-label' }, `${mm}월 ${name}`, isFixed ? h('small', {}, `${mm}월부터 매달 이 금액이에요`) : null),
+              input, h('span', { class: 'unit' }, '원'),
+              h('button', { type: 'submit', class: 'btn small primary' }, '저장'),
+              h('button', { type: 'button', class: 'btn small', onClick: () => { editor.hidden = true; } }, '닫기'));
+            editor.onsubmit = async event => {
+              event.preventDefault();
+              const amount = digits(input.value);
+              let ok = true;
+              if (isFixed) ok = await saveFixed(mk, name, amount);
+              else {
+                const hits = yearRows.filter(e => e.month === mk && nameOf(e) === name);
+                if (!amount) { for (const e of hits) ok = (await removeExpense(e)) && ok; }
+                else if (hits.length) {
+                  ok = await updateExpense(hits[0], { kind: '관리비', item: name, amount });
+                  for (const e of hits.slice(1)) ok = (await removeExpense(e)) && ok;
+                } else ok = await addExpense({ month: mk, kind: '관리비', day: null, item: name, amount });
+              }
+              if (ok) { toast(`${mm}월 ${name} 저장했어요.`); drawPanel(); }
+            };
+            editor.hidden = false;
+            input.focus(); input.select();
+          }
+
+          const grid = h('div', { class: 'gw-grid', style: `grid-template-columns: 30px repeat(${cols.length + 1}, minmax(0, 1fr))` });
+          grid.append(h('span', { class: 'gh' }, '월'), ...cols.map(c => h('span', { class: 'gh' }, c)), h('span', { class: 'gh' }, '총합'));
+          const colTotals = cols.map(() => 0);
+          let grand = 0;
+          for (let mm = 1; mm <= 12; mm++) {
+            const mk = ym(y, mm);
+            const sel = mm === dataState.month ? ' sel' : '';
+            let rowSum = 0;
+            grid.append(h('span', { class: `gm${sel}` }, String(mm)));
+            cols.forEach((c, i) => {
+              const v = cellValue(mk, c);
+              const live = counts(mk, c);
+              if (live) { rowSum += v; colTotals[i] += v; }
+              grid.append(h('button', { type: 'button', class: `gc${sel}${live ? '' : ' muted'}`, 'aria-label': `${mm}월 ${c} ${v ? won(v) : '비어 있음'}`, onClick: () => openEditor(mk, c) }, v ? comma(v) : ''));
+            });
+            grand += rowSum;
+            grid.append(h('span', { class: `gt${sel}` }, rowSum ? comma(rowSum) : ''));
+          }
+          grid.append(h('span', { class: 'gm tot' }, '계'), ...colTotals.map(v => h('span', { class: 'gt tot' }, comma(v))), h('span', { class: 'gt tot' }, comma(grand)));
+
+          return h('div', {}, editor, h('div', { class: 'gw-wrap' }, grid),
+            h('div', { class: 'actions', style: 'margin-top:10px' },
+              h('button', { type: 'button', class: 'btn small', onClick: () => {
+                const name = (prompt('추가할 항목 이름 (예: 정수기)') || '').trim();
+                if (!name) return;
+                if (cols.includes(name)) { toast('이미 있는 항목이에요.'); return; }
+                dataState.gwanriExtra = [...(dataState.gwanriExtra || []), name];
+                drawPanel();
+              } }, '+ 항목 추가')),
+            h('p', { class: 'hint' }, '칸을 누르면 금액을 적거나 고칠 수 있어요. 지우려면 금액을 비우고 저장하세요.'));
+        }
+
         drawPanel = () => {
           const tab = dataState.tab;
           if (!tab) { panel.hidden = true; panel.replaceChildren(); return; }
           panel.hidden = false;
-          if (tab === '관리비') panel.replaceChildren(namedList('관리비', false, '항목 (예: 전기)'));
+          if (tab === '관리비') panel.replaceChildren(gwanriGrid());
           if (tab === '알바비') panel.replaceChildren(albaList());
           if (tab === '광고비') panel.replaceChildren(namedList('광고비', false, '항목 (예: 네이버 광고)'));
           if (tab === '금액관리') panel.replaceChildren(
