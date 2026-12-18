@@ -195,6 +195,8 @@
     .chip.square { display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; white-space: pre-line; text-align: center; line-height: 1.15; font-size: 10.5px; border-radius: 6px; }
     .rrow { display: grid; grid-template-columns: 40px 56px 170px 180px 70px 1fr; gap: 12px; align-items: center; padding: 14px 8px; border-bottom: 1px solid #eeece8; color: inherit; text-decoration: none; font-size: 14px; }
     a.rrow:hover { background: #f7f6f3; }
+    a.rrow { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; transition: background .6s; }
+    a.rrow.pressing { background: #fbe9e7; }
     .rrow > :nth-child(6) { justify-self: end; }
     .rhead { padding: 10px 8px; color: #8a8a8a; font-size: 12px; font-weight: 600; }
     .rrow .sub { display: block; margin-top: 3px; color: #8a8a8a; font-size: 12.5px; }
@@ -573,14 +575,45 @@
           ...(rows.length ? rows.map(r => {
             const phase = phaseOf(r);
             const applied = appliedInfo(r);
-            return h('a', { href: `#/r/${r.id}`, class: 'rrow' },
+            const row = h('a', { href: `#/r/${r.id}`, class: 'rrow' },
               h('span', {}, h('span', { class: `chip square ${phase.cls}` }, phase.label.replace(' ', '\n'))),
               h('span', {}, applied.date, applied.note ? h('span', { class: 'sub' }, applied.note) : null),
               h('span', {}, h('span', { class: 'main' }, shortDate(r.shoot_date), h('span', { class: 'hrs' }, ` · ${hoursOf(r)}시간`)), h('span', { class: 'sub nowrap' }, `${fmtTime(r.checkin)} ~ ${fmtTime(r.checkout)}`)),
               h('span', {}, h('span', { class: 'main' }, r.company || '-'), h('span', { class: 'sub' }, r.phone || '-')),
               h('span', {}, `${r.people}명`, h('span', { class: 'sub' }, `차량 ${r.vehicles || 0}대`)),
               h('span', { html: ICON.chev }));
+            enableLongPress(row, () => deleteReservation(r));
+            return row;
           }) : [h('p', { class: 'empty', style: 'margin-top:14px' }, '조건에 맞는 예약이 없어요.')]));
+      }
+
+      // 꾸욱 누르기(0.6초) → 삭제
+      function enableLongPress(el, onLong) {
+        let timer = null, start = null, fired = false;
+        const cancel = () => { clearTimeout(timer); timer = null; el.classList.remove('pressing'); };
+        el.addEventListener('pointerdown', e => {
+          if (e.button !== 0) return;
+          fired = false; start = { x: e.clientX, y: e.clientY };
+          el.classList.add('pressing');
+          timer = setTimeout(() => { fired = true; cancel(); if (navigator.vibrate) navigator.vibrate(30); onLong(); }, 600);
+        });
+        el.addEventListener('pointermove', e => { if (timer && start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 10) cancel(); });
+        ['pointerup', 'pointerleave', 'pointercancel'].forEach(type => el.addEventListener(type, cancel));
+        el.addEventListener('click', e => { if (fired) { e.preventDefault(); fired = false; } });
+        el.addEventListener('contextmenu', e => e.preventDefault());
+      }
+
+      async function deleteReservation(r) {
+        const label = `${r.company || '이름 없음'} · ${shortDate(r.shoot_date)} ${fmtTime(r.checkin)}~${fmtTime(r.checkout)}`;
+        if (!confirm(`이 예약을 삭제할까요?\n\n${label}\n\n삭제하면 되돌릴 수 없어요. (취소 처리만 하려면 상세 화면의 '예약 취소'를 쓰세요)`)) return;
+        const { error } = await sb.from('reservations').delete().eq('id', r.id);
+        if (error) { toast('삭제하지 못했어요. 다시 시도해주세요.'); return; }
+        const index = all.findIndex(x => x.id === r.id);
+        if (index >= 0) all.splice(index, 1);
+        delete state.byId[r.id];
+        state.rows = state.rows.filter(x => x.id !== r.id);
+        toast('예약을 삭제했어요.');
+        draw();
       }
 
       function downloadCsv() {
