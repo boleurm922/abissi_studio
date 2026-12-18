@@ -519,8 +519,11 @@
     }
     function appliedInfo(r) {
       const memo = r.admin_memo || '';
-      if (memo.startsWith('[엑셀 가져오기]')) return { date: '엑셀 이관', note: '' };
       const date = shortDate(keyOf(new Date(r.created_at)));
+      if (memo.startsWith('[엑셀 가져오기]')) {
+        // 엑셀 '예약일'로 채운 신청일. 아직 안 채웠으면(가져온 날 그대로) 이관 표시
+        return keyOf(new Date(r.created_at)) >= '2026-12-17' ? { date: '엑셀 이관', note: '' } : { date, note: '엑셀' };
+      }
       return { date, note: memo.startsWith('[직접 추가]') ? '직접 추가' : '' };
     }
 
