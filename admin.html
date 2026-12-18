@@ -192,8 +192,8 @@
     .list-sum { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-bottom: 10px; color: #555; font-size: 14px; }
     .list-sum b { color: #171717; }
     .rtable { border-top: 1px solid #e8e6e1; }
-    .chip.square { display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; white-space: pre-line; text-align: center; line-height: 1.2; font-size: 11.5px; border-radius: 8px; }
-    .rrow { display: grid; grid-template-columns: 60px 80px 180px 190px 80px 1fr; gap: 12px; align-items: center; padding: 14px 8px; border-bottom: 1px solid #eeece8; color: inherit; text-decoration: none; font-size: 14px; }
+    .chip.square { display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; white-space: pre-line; text-align: center; line-height: 1.15; font-size: 10.5px; border-radius: 6px; }
+    .rrow { display: grid; grid-template-columns: 40px 56px 170px 180px 70px 1fr; gap: 12px; align-items: center; padding: 14px 8px; border-bottom: 1px solid #eeece8; color: inherit; text-decoration: none; font-size: 14px; }
     a.rrow:hover { background: #f7f6f3; }
     .rrow > :nth-child(6) { justify-self: end; }
     .rhead { padding: 10px 8px; color: #8a8a8a; font-size: 12px; font-weight: 600; }
@@ -202,13 +202,15 @@
     .rrow .hrs { color: #8a8a8a; font-weight: 500; font-size: 12.5px; }
     .rrow .nowrap { white-space: nowrap; }
     @media (max-width: 700px) {
-      /* 휴대폰도 표처럼 한 줄에 나열 (좁으면 옆으로 밀어서 보기) */
-      .rtable { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0 -14px; padding: 0 14px; }
-      .rrow { grid-template-columns: 44px 50px 124px 108px 52px; min-width: 418px; gap: 8px; padding: 12px 2px; font-size: 13px; }
+      /* 휴대폰도 표처럼 한 줄에 나열 (옆으로 밀지 않아도 다 보이게) */
+      .rrow { grid-template-columns: 30px 34px 106px minmax(0, 1fr) 46px; gap: 5px; padding: 10px 0; font-size: 12.5px; }
       .rhead { padding: 8px 2px; font-size: 11.5px; }
       .rrow > :nth-child(6) { display: none; }
       .rrow .sub { font-size: 11.5px; }
-      .rrow .chip.square { width: 42px; height: 42px; font-size: 11px; }
+      .rrow .chip.square { width: 30px; height: 30px; font-size: 9.5px; border-radius: 5px; }
+      .rrow .sub { font-size: 11px; }
+      .rrow .hrs { font-size: 11px; }
+      .rrow > * { min-width: 0; overflow-wrap: anywhere; }
     }
 
     @media (max-width: 700px) {
@@ -515,18 +517,17 @@
 
     function shortDate(key) {
       const d = parseKey(key);
-      const yy = d.getFullYear() !== now.getFullYear() ? `${String(d.getFullYear()).slice(2)}. ` : '';
-      return `${yy}${d.getMonth() + 1}/${d.getDate()}(${WEEKDAYS[d.getDay()]})`;
+      return `${d.getMonth() + 1}/${d.getDate()}(${WEEKDAYS[d.getDay()]})`;
     }
     function appliedInfo(r) {
       const memo = r.admin_memo || '';
-      // 신청일은 요일 없이 (예: 12/18, 작년이면 25. 12/18)
+      // 신청일은 요일 없이 (예: 12/18)
       const date = shortDate(keyOf(new Date(r.created_at))).replace(/\(.\)$/, '');
       if (memo.startsWith('[엑셀 가져오기]')) {
         // 엑셀 '예약일'로 채운 신청일. 아직 안 채웠으면(가져온 날 그대로) 이관 표시
-        return keyOf(new Date(r.created_at)) >= '2026-12-17' ? { date: '엑셀 이관', note: '' } : { date, note: '엑셀' };
+        return keyOf(new Date(r.created_at)) >= '2026-12-17' ? { date: '엑셀', note: '' } : { date, note: '엑셀' };
       }
-      return { date, note: memo.startsWith('[직접 추가]') ? '직접 추가' : '' };
+      return { date, note: memo.startsWith('[직접 추가]') ? '직접' : '' };
     }
 
     async function renderList() {
