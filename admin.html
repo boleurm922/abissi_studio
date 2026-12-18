@@ -204,6 +204,10 @@
       .cal-bar h1 { font-size: 17px; }
       .cal-bar .pill-btn, .cal-bar .btn.small { padding: 0 8px; }
     }
+    /* 아이폰: 입력칸 글자가 16px 보다 작으면 누를 때 화면이 확대돼요. 휴대폰에서는 16px 로 맞춰요 */
+    @media (max-width: 700px) {
+      input, select, textarea { font-size: 16px !important; }
+    }
   </style>
 </head>
 <body>
