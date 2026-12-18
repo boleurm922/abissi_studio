@@ -195,6 +195,11 @@ Deno.serve(async (req) => {
     const calendar = Deno.env.get('GOOGLE_CALENDAR_ID');
     if (!calendar) throw new Error('GOOGLE_CALENDAR_ID secret is missing');
     const payload = await req.json().catch(() => ({}));
+    if (payload.whoami) {
+      // 솔라피 허용 대상 등록용: 이 함수가 어느 서버(IP·지역)에서 실행되는지 알려줘요 {"whoami": true}
+      const ip = await fetch('https://api.ipify.org').then(res => res.text()).catch(() => 'unknown');
+      return Response.json({ ip, region: Deno.env.get('SB_REGION') ?? Deno.env.get('DENO_REGION') ?? 'unknown' });
+    }
     if (payload.test_sms) {
       // 문자 시험: {"test_sms": "01012345678"} → 그 번호로 손님용 접수 문자를 보내봐요
       const sent = await sendSms(String(payload.test_sms), CUSTOMER_THANKS);
