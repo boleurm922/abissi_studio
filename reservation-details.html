@@ -359,6 +359,20 @@
       .page { box-shadow: 0 4px 28px rgba(0, 0, 0, .06); }
       .bottom-bar { background: rgba(255, 255, 255, .96); }
     }
+    /* 은행 선택 창 */
+    .bank-picker { cursor: pointer; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center / 18px; }
+    .bank-sheet { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end; justify-content: center; background: rgba(0, 0, 0, .5); }
+    .bank-sheet[hidden] { display: none; }
+    .bank-panel { width: min(100%, 520px); max-height: 82vh; display: flex; flex-direction: column; padding: 18px 20px calc(16px + env(safe-area-inset-bottom)); border-radius: 22px 22px 0 0; background: #fff; }
+    .bank-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .bank-head h2 { margin: 0; font-size: 20px; }
+    .bank-head button { padding: 6px 2px; border: 0; background: none; color: #555; font-size: 15px; cursor: pointer; }
+    .bank-search { width: 100%; min-height: 48px; margin-bottom: 12px; padding: 0 14px 0 42px; border: 0; border-radius: 12px; background: #f5f5f5 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23333' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat 14px center / 18px; font-size: 16px; }
+    .bank-list { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+    .bank-item { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 6px; border: 0; border-radius: 10px; background: none; color: #222; font-size: 15px; text-align: left; cursor: pointer; }
+    .bank-item:active, .bank-item[aria-selected="true"] { background: #f2edfe; }
+    .bank-badge { flex: 0 0 32px; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; color: #fff; font-size: 13px; font-weight: 800; }
+    .bank-empty { grid-column: 1 / -1; padding: 24px 0; color: #999; text-align: center; font-size: 14px; }
     /* 아이폰: 입력칸 글자가 16px 보다 작으면 누를 때 화면이 확대돼요. 휴대폰에서는 16px 로 맞춰요 */
     @media (max-width: 700px) {
       input, select, textarea { font-size: 16px !important; }
@@ -461,7 +475,7 @@
         <div class="account-fields">
           <div>
             <label class="form-label" for="bank-name">은행명</label>
-            <input class="text-field" id="bank-name" type="text" maxlength="40" placeholder="은행명">
+            <input class="text-field bank-picker" id="bank-name" type="text" maxlength="40" placeholder="은행 선택" readonly>
           </div>
           <div class="account-holder">
             <label class="form-label" for="account-holder">예금주</label>
@@ -495,6 +509,16 @@
     </footer>
   </main>
 
+  <div class="bank-sheet" id="bank-sheet" hidden>
+    <div class="bank-panel" role="dialog" aria-modal="true" aria-labelledby="bank-sheet-title">
+      <div class="bank-head">
+        <h2 id="bank-sheet-title">은행선택</h2>
+        <button type="button" id="bank-cancel">취소</button>
+      </div>
+      <input class="bank-search" id="bank-search" type="search" placeholder="은행검색" autocomplete="off">
+      <div class="bank-list" id="bank-list" role="listbox" aria-label="은행 목록"></div>
+    </div>
+  </div>
   <script>
     const params = new URLSearchParams(window.location.search);
     const selectedDate = params.get('date');
@@ -532,6 +556,77 @@
     const bankName = document.getElementById('bank-name');
     const accountNumber = document.getElementById('account-number');
     const accountHolder = document.getElementById('account-holder');
+
+    // ---- 은행 선택 창 ----
+    const BANKS = [
+      ['카카오뱅크', '#f2c200'], ['국민은행', '#7a6b5d'], ['기업은행', '#1d4f9c'], ['농협은행', '#2f9e44'],
+      ['신한은행', '#1e5bd8'], ['iM뱅크', '#13b5a0'], ['산업은행', '#173a7a'], ['우리은행', '#1c87d8'],
+      ['한국씨티은행', '#1565c0'], ['하나은행', '#118a7e'], ['SC제일은행', '#1976d2'], ['경남은행', '#d32f2f'],
+      ['광주은행', '#2f5fa7'], ['도이치은행', '#1a237e'], ['뱅크오브아메리카', '#c62828'], ['부산은행', '#d32f2f'],
+      ['산림조합중앙회', '#1b2f5e'], ['저축은행', '#43a047'], ['새마을금고', '#26b5e6'], ['수협', '#1f5fae'],
+      ['신협중앙회', '#2b5fae'], ['우체국', '#e0533b'], ['전북은행', '#2f5fa7'], ['제주은행', '#1e4fd8'],
+      ['중국건설은행', '#3949ab'], ['중국공상은행', '#c62828'], ['중국은행', '#a51c30'], ['BNP파리바은행', '#2e8b6a'],
+      ['HSBC은행', '#e53935'], ['JP모간체이스은행', '#2a5caa'], ['케이뱅크', '#0d1a8c'], ['토스뱅크', '#3182f6']
+    ];
+    const bankSheet = document.getElementById('bank-sheet');
+    const bankSearch = document.getElementById('bank-search');
+    const bankList = document.getElementById('bank-list');
+
+    function renderBanks() {
+      const q = bankSearch.value.trim().toLowerCase();
+      const found = BANKS.filter(([name]) => name.toLowerCase().includes(q));
+      bankList.replaceChildren(...found.map(([name, color]) => {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = 'bank-item';
+        item.setAttribute('role', 'option');
+        item.setAttribute('aria-selected', String(bankName.value === name));
+        const badge = document.createElement('span');
+        badge.className = 'bank-badge';
+        badge.style.background = color;
+        badge.textContent = name.replace(/은행$/, '').charAt(0);
+        item.append(badge, name);
+        item.addEventListener('click', () => chooseBank(name));
+        return item;
+      }));
+      // 목록에 없으면 적은 그대로 쓸 수 있게
+      if (q) {
+        const typed = document.createElement('button');
+        typed.type = 'button';
+        typed.className = 'bank-item';
+        typed.style.gridColumn = '1 / -1';
+        typed.textContent = `"${bankSearch.value.trim()}" 직접 입력`;
+        typed.addEventListener('click', () => chooseBank(bankSearch.value.trim()));
+        if (!found.length) bankList.append(Object.assign(document.createElement('p'), { className: 'bank-empty', textContent: '찾는 은행이 없어요.' }));
+        bankList.append(typed);
+      }
+    }
+
+    function openBankSheet() {
+      bankSearch.value = '';
+      renderBanks();
+      bankSheet.hidden = false;
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeBankSheet() {
+      bankSheet.hidden = true;
+      document.body.style.overflow = '';
+      bankName.blur();
+    }
+
+    function chooseBank(name) {
+      bankName.value = name.slice(0, 40);
+      bankName.dispatchEvent(new Event('input', { bubbles: true }));
+      closeBankSheet();
+    }
+
+    bankName.addEventListener('click', openBankSheet);
+    bankName.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openBankSheet(); } });
+    bankSearch.addEventListener('input', renderBanks);
+    document.getElementById('bank-cancel').addEventListener('click', closeBankSheet);
+    bankSheet.addEventListener('click', event => { if (event.target === bankSheet) closeBankSheet(); });
+    document.addEventListener('keydown', event => { if (event.key === 'Escape' && !bankSheet.hidden) closeBankSheet(); });
     const revisitOptions = document.querySelectorAll('[data-revisit]');
 
     let receiptType = null;
