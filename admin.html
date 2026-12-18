@@ -347,7 +347,11 @@
 
     async function sendTestPush() {
       const { data, error } = await sb.functions.invoke('gcal-sync', { body: { test_push: true } });
-      if (error) throw new Error('시험 알림을 보내지 못했어요.');
+      if (error) {
+        let detail = error.message || '';
+        try { const body = await error.context.json(); if (body && body.error) detail = body.error; } catch (_) {}
+        throw new Error(`시험 알림을 보내지 못했어요. (${detail})`);
+      }
       if (!data || !data.sent) throw new Error('알림을 받을 기기가 없어요. 먼저 "알림 켜기"를 눌러 주세요.');
       return data.sent;
     }

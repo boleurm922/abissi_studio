@@ -191,7 +191,16 @@ async function backfill(token: string, calendar: string) {
   return rows.length;
 }
 
+// 관리자 페이지(브라우저)에서 '시험 알림'을 부를 수 있게 허용
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+const reply = (body: unknown, status = 200) => Response.json(body, { status, headers: CORS });
+
 Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   try {
     const calendar = Deno.env.get('GOOGLE_CALENDAR_ID');
     if (!calendar) throw new Error('GOOGLE_CALENDAR_ID secret is missing');
@@ -199,13 +208,13 @@ Deno.serve(async (req) => {
     if (payload.test_push) {
       // 알림 시험: {"test_push": true} → 알림 켜 둔 기기로 시험 알림을 보내요
       const result = await pushAll({ title: '알림 시험', body: '새 예약 알림이 이렇게 와요 🎉', url: 'admin.html' });
-      return Response.json({ ok: true, ...result });
+      return reply({ ok: true, ...result });
     }
     const token = await googleToken();
 
     if (payload.backfill) {
       const count = await backfill(token, calendar);
-      return Response.json({ ok: true, backfilled: count });
+      return reply({ ok: true, backfilled: count });
     }
 
     // Database Webhook: { type: 'INSERT' | 'UPDATE' | 'DELETE', record, old_record }
@@ -219,11 +228,11 @@ Deno.serve(async (req) => {
       }
       await sync(token, calendar, payload.record);
     } else {
-      return Response.json({ ok: false, error: 'no record' }, { status: 400 });
+      return reply({ ok: false, error: 'no record' }, 400);
     }
-    return Response.json({ ok: true });
+    return reply({ ok: true });
   } catch (error) {
     console.error(error);
-    return Response.json({ ok: false, error: String(error instanceof Error ? error.message : error) }, { status: 500 });
+    return reply({ ok: false, error: String(error instanceof Error ? error.message : error) }, 500);
   }
 });
