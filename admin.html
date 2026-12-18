@@ -192,8 +192,10 @@
     .list-sum { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-bottom: 10px; color: #555; font-size: 14px; }
     .list-sum b { color: #171717; }
     .rtable { border-top: 1px solid #e8e6e1; }
-    .rrow { display: grid; grid-template-columns: 96px 110px 1.3fr 1.4fr 90px 20px; gap: 12px; align-items: center; padding: 14px 8px; border-bottom: 1px solid #eeece8; color: inherit; text-decoration: none; font-size: 14px; }
+    .chip.square { display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; white-space: pre-line; text-align: center; line-height: 1.2; font-size: 11.5px; border-radius: 8px; }
+    .rrow { display: grid; grid-template-columns: 60px 100px 180px 190px 80px 1fr; gap: 12px; align-items: center; padding: 14px 8px; border-bottom: 1px solid #eeece8; color: inherit; text-decoration: none; font-size: 14px; }
     a.rrow:hover { background: #f7f6f3; }
+    .rrow > :nth-child(6) { justify-self: end; }
     .rhead { padding: 10px 8px; color: #8a8a8a; font-size: 12px; font-weight: 600; }
     .rrow .sub { display: block; margin-top: 3px; color: #8a8a8a; font-size: 12.5px; }
     .rrow .main { font-weight: 600; }
@@ -202,11 +204,11 @@
     @media (max-width: 700px) {
       /* 휴대폰도 표처럼 한 줄에 나열 (좁으면 옆으로 밀어서 보기) */
       .rtable { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0 -14px; padding: 0 14px; }
-      .rrow { grid-template-columns: 62px 64px 132px minmax(110px, 1fr) 52px; min-width: 470px; gap: 8px; padding: 12px 2px; font-size: 13px; }
+      .rrow { grid-template-columns: 44px 62px 124px 108px 52px; min-width: 430px; gap: 8px; padding: 12px 2px; font-size: 13px; }
       .rhead { padding: 8px 2px; font-size: 11.5px; }
       .rrow > :nth-child(6) { display: none; }
       .rrow .sub { font-size: 11.5px; }
-      .rrow .chip { padding: 3px 7px; font-size: 11px; }
+      .rrow .chip.square { width: 42px; height: 42px; font-size: 11px; }
     }
 
     @media (max-width: 700px) {
@@ -565,12 +567,12 @@
           h('span', {}, '이용 ', h('b', {}, `${live.reduce((s, r) => s + hoursOf(r), 0)}시간`)));
         table.replaceChildren(
           h('div', { class: 'rrow rhead', 'aria-hidden': 'true' },
-            h('span', {}, '예약 단계'), h('span', {}, '신청일'), h('span', {}, '대관일'), h('span', {}, '업체'), h('span', {}, '인원'), h('span', {})),
+            h('span', {}, '단계'), h('span', {}, '신청일'), h('span', {}, '대관일'), h('span', {}, '업체'), h('span', {}, '인원'), h('span', {})),
           ...(rows.length ? rows.map(r => {
             const phase = phaseOf(r);
             const applied = appliedInfo(r);
             return h('a', { href: `#/r/${r.id}`, class: 'rrow' },
-              h('span', {}, h('span', { class: `chip ${phase.cls}` }, phase.label)),
+              h('span', {}, h('span', { class: `chip square ${phase.cls}` }, phase.label.replace(' ', '\n'))),
               h('span', {}, applied.date, applied.note ? h('span', { class: 'sub' }, applied.note) : null),
               h('span', {}, h('span', { class: 'main' }, shortDate(r.shoot_date), h('span', { class: 'hrs' }, ` · ${hoursOf(r)}시간`)), h('span', { class: 'sub nowrap' }, `${fmtTime(r.checkin)} ~ ${fmtTime(r.checkout)}`)),
               h('span', {}, h('span', { class: 'main' }, r.company || '-'), h('span', { class: 'sub' }, r.phone || '-')),
