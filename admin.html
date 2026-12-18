@@ -209,6 +209,7 @@
     .sort-head.active .arrow { color: #6e40f0; }
     .rrow .sub { display: block; margin-top: 3px; color: #8a8a8a; font-size: 12.5px; }
     .rrow .main { font-weight: 600; }
+    .rrow .future { color: #6e40f0; }
     .rrow .hrs { color: #8a8a8a; font-weight: 500; font-size: 12.5px; }
     .rrow .nowrap { white-space: nowrap; }
     @media (max-width: 700px) {
@@ -606,7 +607,7 @@
             const row = h('div', { role: 'link', tabindex: '0', class: isPast(r) ? 'rrow item past' : 'rrow item' },
               h('span', {}, h('span', { class: `chip square ${phase.cls}` }, phase.label.replace(' ', '\n'))),
               h('span', {}, applied.date, applied.note ? h('span', { class: 'sub' }, applied.note) : null),
-              h('span', {}, h('span', { class: 'main' }, shortDate(r.shoot_date), h('span', { class: 'hrs' }, ` · ${hoursOf(r)}시간`)), h('span', { class: 'sub nowrap' }, `${fmtTime(r.checkin)} ~ ${fmtTime(r.checkout)}`)),
+              h('span', {}, h('span', { class: 'main' }, h('span', { class: isPast(r) ? null : 'future' }, shortDate(r.shoot_date)), h('span', { class: 'hrs' }, ` · ${hoursOf(r)}시간`)), h('span', { class: 'sub nowrap' }, `${fmtTime(r.checkin)} ~ ${fmtTime(r.checkout)}`)),
               h('span', {}, h('span', { class: 'main' }, r.company || '-'), h('span', { class: 'sub' }, r.phone || '-')),
               h('span', {}, `${r.people}명`, h('span', { class: 'sub' }, `차량 ${r.vehicles || 0}대`)),
               h('span', { html: ICON.chev }));
