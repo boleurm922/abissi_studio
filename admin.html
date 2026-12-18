@@ -33,6 +33,7 @@
     .topbar .brand small { display: block; color: #b9a98b; font-size: 11px; letter-spacing: .08em; font-weight: 500; }
     .topbar .spacer { flex: 1; }
     .topbar button { height: 36px; padding: 0 12px; border: 1px solid #444; border-radius: 8px; background: transparent; color: #ddd; font-size: 13px; }
+    .topbar button.icon-btn { width: 36px; height: 36px; padding: 0; border-radius: 12px; font-size: 17px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; }
     .topbar button[aria-current="page"] { background: #fff; border-color: #fff; color: #111; }
 
     .wrap { max-width: 1240px; margin: 0 auto; padding: 28px 24px 60px; }
@@ -347,9 +348,8 @@
       const bar = h('header', { class: 'topbar' },
         h('a', { href: '#/', class: 'brand', style: 'text-decoration:none' }, h('small', {}, 'ADMIN'), '아비시 스튜디오'),
         h('span', { class: 'spacer' }),
-        h('button', { type: 'button', 'aria-label': '달력으로 보기', 'aria-current': (location.hash === '' || location.hash === '#' || location.hash === '#/') ? 'page' : null, onClick: () => { location.hash = '#/'; } }, '📅', h('span', { class: 'hide-m' }, ' 달력')),
-        h('button', { type: 'button', 'aria-label': '목록으로 보기', 'aria-current': location.hash === '#/list' ? 'page' : null, onClick: () => { location.hash = '#/list'; } }, '📋', h('span', { class: 'hide-m' }, ' 예약 목록')),
-        pushButton(),
+        h('button', { type: 'button', 'aria-label': '달력으로 보기', 'aria-current': (location.hash === '' || location.hash === '#' || location.hash === '#/') ? 'page' : null, class: 'icon-btn', onClick: () => { location.hash = '#/'; } }, '📅'),
+        h('button', { type: 'button', 'aria-label': '목록으로 보기', 'aria-current': location.hash === '#/list' ? 'page' : null, class: 'icon-btn', onClick: () => { location.hash = '#/list'; } }, '📋'),
         h('button', { type: 'button', onClick: async () => { await sb.auth.signOut(); renderLogin(); } }, '로그아웃')
       );
       app.replaceChildren(bar, ...content);
