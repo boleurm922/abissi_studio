@@ -199,9 +199,44 @@ const CORS = {
 };
 const reply = (body: unknown, status = 200) => Response.json(body, { status, headers: CORS });
 
+// 누가 불렀는지 확인해요 (서명 검증은 Supabase 가 "Verify JWT" 로 이미 해줬어요)
+function callerRole(req: Request): { role: string; sub?: string; token: string } {
+  const token = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
+  try {
+    const part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const claims = JSON.parse(atob(part + '='.repeat((4 - part.length % 4) % 4)));
+    return { role: String(claims.role ?? ''), sub: claims.sub, token };
+  } catch {
+    return { role: '', token };
+  }
+}
+
+// 로그인한 사람이 관리자인지 (관리자 페이지의 '시험 알림' 버튼용)
+async function isAdminToken(token: string) {
+  const res = await fetch(`${Deno.env.get('SUPABASE_URL')}/rest/v1/rpc/is_admin`, {
+    method: 'POST',
+    headers: {
+      apikey: Deno.env.get('SUPABASE_ANON_KEY') ?? '',
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: '{}',
+  });
+  return res.ok && (await res.json()) === true;
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   try {
+    // 서버 전용 키(웹훅·대시보드 시험)만 전부 허용. 관리자 로그인은 시험 알림만. 나머지는 거절.
+    const caller = callerRole(req);
+    const isServer = caller.role === 'service_role';
+    if (!isServer) {
+      const peek = await req.clone().json().catch(() => ({}));
+      const adminTest = caller.role === 'authenticated' && peek.test_push && await isAdminToken(caller.token);
+      if (!adminTest) return reply({ ok: false, error: 'forbidden' }, 403);
+    }
+
     const calendar = Deno.env.get('GOOGLE_CALENDAR_ID');
     if (!calendar) throw new Error('GOOGLE_CALENDAR_ID secret is missing');
     const payload = await req.json().catch(() => ({}));
