@@ -5,6 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <title>아비시 스튜디오 관리자</title>
+  <link rel="manifest" href="admin.webmanifest">
+  <link rel="apple-touch-icon" href="assets/admin-icon-180.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="아비시 관리자">
+  <meta name="theme-color" content="#171717">
   <style>
     :root {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans KR", sans-serif;
@@ -30,6 +35,11 @@
     .topbar button { height: 36px; padding: 0 12px; border: 1px solid #444; border-radius: 8px; background: transparent; color: #ddd; font-size: 13px; }
 
     .wrap { max-width: 1240px; margin: 0 auto; padding: 28px 24px 60px; }
+    .push-card { margin-top: 20px; padding: 20px; border: 1px solid #eeece8; border-radius: 14px; line-height: 1.6; }
+    .push-card p { margin: 0 0 14px; color: #555; font-size: 15px; }
+    .push-steps { margin: 0 0 16px; padding: 14px 14px 14px 34px; background: #f7f6f3; border-radius: 10px; font-size: 14px; }
+    .push-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .push-card .push-msg { margin: 0; font-size: 14px; font-weight: 600; }
     .narrow { max-width: 880px; }
 
     .btn { height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid #d9d6cf; background: #fff; font-size: 14px; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; color: #242424; }
@@ -287,10 +297,97 @@
       const bar = h('header', { class: 'topbar' },
         h('a', { href: '#/', class: 'brand', style: 'text-decoration:none' }, h('small', {}, 'ADMIN'), '아비시 스튜디오'),
         h('span', { class: 'spacer' }),
+        pushButton(),
         h('button', { type: 'button', onClick: async () => { await sb.auth.signOut(); renderLogin(); } }, '로그아웃')
       );
       app.replaceChildren(bar, ...content);
       window.scrollTo(0, 0);
+    }
+
+    // ---------- 새 예약 앱 알림 ----------
+    // 아이폰은 이 페이지를 '홈 화면에 추가'한 뒤 그 아이콘으로 열어야 알림을 받을 수 있어요.
+    const VAPID_PUBLIC_KEY = 'BIrLUWqkD7Ra12rsnhWa2SQTG3Hp59gjh3xZXyu63Fr8ZnNOE7tQZ2jOx25Dc8QOEEimxWFZlI7VuPeDi3AJowY';
+    const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+    const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
+
+    function keyBytes(base64url) {
+      const b64 = base64url.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - base64url.length % 4) % 4);
+      return Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+    }
+
+    async function pushIsOn() {
+      if (!pushSupported() || Notification.permission !== 'granted') return false;
+      const reg = await navigator.serviceWorker.getRegistration();
+      return !!(reg && await reg.pushManager.getSubscription());
+    }
+
+    function pushButton() {
+      const button = h('button', { type: 'button', onClick: () => { location.hash = '#/push'; } }, '🔔 알림');
+      pushIsOn().then(on => { if (on) button.textContent = '🔔 알림 켜짐'; });
+      return button;
+    }
+
+    async function enablePush() {
+      if (!pushSupported()) {
+        throw new Error(isIOS() && !isStandalone()
+          ? '아이폰은 먼저 이 페이지를 홈 화면에 추가하고, 홈 화면의 "아비시 관리자" 아이콘으로 열어서 눌러 주세요.'
+          : '이 브라우저는 알림을 지원하지 않아요.');
+      }
+      const permission = await Notification.requestPermission();
+      if (permission !== 'granted') throw new Error('알림이 허용되지 않았어요. 휴대폰 설정에서 "아비시 관리자" 알림을 허용해 주세요.');
+      const reg = await navigator.serviceWorker.register('admin-sw.js');
+      await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(VAPID_PUBLIC_KEY) });
+      const json = sub.toJSON();
+      const { error } = await sb.from('push_subscriptions').upsert({ endpoint: json.endpoint, subscription: json, device: navigator.userAgent.slice(0, 200) });
+      if (error) throw new Error(`알림 등록에 실패했어요. (${error.message})`);
+    }
+
+    async function sendTestPush() {
+      const { data, error } = await sb.functions.invoke('gcal-sync', { body: { test_push: true } });
+      if (error) throw new Error('시험 알림을 보내지 못했어요.');
+      if (!data || !data.sent) throw new Error('알림을 받을 기기가 없어요. 먼저 "알림 켜기"를 눌러 주세요.');
+      return data.sent;
+    }
+
+    function renderPushSettings() {
+      const message = h('p', { class: 'push-msg', role: 'status' });
+      const say = (text, bad) => { message.textContent = text; message.style.color = bad ? '#c0392b' : '#2563eb'; };
+      const onBtn = h('button', { type: 'button', class: 'btn primary', onClick: async () => {
+        onBtn.disabled = true;
+        try { await enablePush(); say('이 기기에서 새 예약 알림을 받아요! 아래 "시험 알림"으로 확인해 보세요.'); }
+        catch (e) { say(e.message, true); }
+        onBtn.disabled = false;
+      } }, '알림 켜기');
+      const testBtn = h('button', { type: 'button', class: 'btn', onClick: async () => {
+        testBtn.disabled = true;
+        try { const n = await sendTestPush(); say(`시험 알림을 보냈어요 (${n}대). 몇 초 안에 알림이 와야 해요.`); }
+        catch (e) { say(e.message, true); }
+        testBtn.disabled = false;
+      } }, '시험 알림 보내기');
+
+      const iosGuide = isIOS() && !isStandalone()
+        ? h('ol', { class: 'push-steps' },
+            h('li', {}, 'Safari 아래쪽 공유 버튼(□↑)을 눌러요.'),
+            h('li', {}, '"홈 화면에 추가"를 눌러요.'),
+            h('li', {}, '홈 화면에 생긴 "아비시 관리자" 아이콘으로 열어서 로그인해요.'),
+            h('li', {}, '그 화면에서 다시 🔔 알림 → "알림 켜기"를 눌러요.'))
+        : null;
+
+      shell(h('main', { class: 'wrap narrow' },
+        h('header', { class: 'page-head' },
+          h('a', { href: '#/', class: 'back', 'aria-label': '달력으로 돌아가기', html: ICON.back }),
+          h('h1', {}, '새 예약 알림')
+        ),
+        h('section', { class: 'push-card' },
+          h('p', {}, '손님이 홈페이지로 예약하면 이 기기로 알림이 와요. 직접 추가한 예약은 알림이 오지 않아요.'),
+          iosGuide,
+          h('div', { class: 'push-actions' }, onBtn, testBtn),
+          message
+        )
+      ));
     }
 
     // ---------- 로그인 ----------
@@ -334,6 +431,7 @@
       const { data: { session } } = await sb.auth.getSession();
       if (!session) return renderLogin();
       if (location.hash === '#/new') return renderNew();
+      if (location.hash === '#/push') return renderPushSettings();
       const match = location.hash.match(/^#\/r\/(\d+)(\/message|\/edit)?$/);
       if (!match) return renderCalendar();
       const row = await getRow(Number(match[1]));

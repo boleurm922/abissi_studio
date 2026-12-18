@@ -113,12 +113,11 @@ async function sync(token: string, calendar: string, r: Reservation) {
   else await deleteEvent(token, calendar, r.id);
 }
 
-// ---- 새 예약 문자 (솔라피) ---------------------------------------------------
-// 손님이 홈페이지로 예약했을 때만: 손님에게 접수 감사 문자, 사장님에게 새 예약 알림 문자.
-// (자세한 안내문은 사장님이 관리자 페이지 '문자 보내기'로 아이폰에서 직접 보내요)
+// ---- 새 예약 앱 알림 (웹 푸시) ----------------------------------------------
+// 손님이 홈페이지로 예약했을 때만 관리자 페이지 앱(홈 화면에 추가한 것)으로 알림을 보내요.
 // (관리자 페이지 '직접 추가'는 admin_memo 가 '[직접 추가]' 로 시작해서 제외돼요)
-// 필요한 Secrets: SOLAPI_API_KEY, SOLAPI_API_SECRET, SOLAPI_SENDER(등록한 발신번호), OWNER_PHONE(알림 받을 번호)
-// 없으면 문자 알림만 건너뛰어요.
+// 필요한 Secrets: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY (없으면 알림만 건너뛰어요)
+// 알림 받을 기기는 관리자 페이지의 '알림 켜기'가 push_subscriptions 표에 저장해요.
 
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
 
@@ -132,71 +131,53 @@ function hourLabel(minutes: number) {
 function newBookingText(r: Reservation & { company?: string; people?: number }) {
   const d = new Date(`${r.shoot_date}T00:00:00Z`);
   const date = `${d.getUTCMonth() + 1}/${d.getUTCDate()}(${WEEK[d.getUTCDay()]})`;
-  return `[새 예약] ${date} ${hourLabel(r.checkin)}~${hourLabel(r.checkout)} · ${r.company ?? ''} · ${r.people ?? ''}명`;
+  return `${date} ${hourLabel(r.checkin)}~${hourLabel(r.checkout)} · ${r.company ?? ''} · ${r.people ?? ''}명`;
 }
 
-async function hmacHex(secret: string, text: string) {
-  const key = await crypto.subtle.importKey(
-    'raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'],
-  );
-  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(text));
-  return [...new Uint8Array(sig)].map(b => b.toString(16).padStart(2, '0')).join('');
-}
+const restHeaders = () => {
+  const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+  return { apikey: key, Authorization: `Bearer ${key}` };
+};
 
-// 손님에게 예약 접수 즉시 자동으로 보내는 문자 (단문)
-const CUSTOMER_THANKS = '[아비시 스튜디오]\n예약해주셔서 감사합니다\n곧 안내문을 전송해드릴게요!';
+async function pushAll(message: { title: string; body: string; url: string }) {
+  const pub = Deno.env.get('VAPID_PUBLIC_KEY');
+  const priv = Deno.env.get('VAPID_PRIVATE_KEY');
+  if (!pub || !priv) throw new Error('VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY secrets missing');
 
-// 손님 새 예약: 손님에게 접수 문자, (OWNER_PHONE 이 있으면) 사장님께 알림 문자
-async function notifyNewBooking(r: Reservation & { company?: string; people?: number; phone?: string }) {
-  // 하나가 실패해도 다른 문자는 보내요
-  if (r.phone) await sendSms(r.phone, CUSTOMER_THANKS).catch(error => console.error(error));
-  const owner = Deno.env.get('OWNER_PHONE');
-  if (owner) await sendSms(owner, newBookingText(r)).catch(error => console.error(error));
-}
+  // 알림 라이브러리는 필요할 때만 불러와요 (문제가 생겨도 캘린더 동기화에는 영향 없게)
+  const { default: webpush } = await import('npm:web-push@3.6.7');
+  webpush.setVapidDetails('https://abissistudio.co.kr', pub, priv);
 
-// 솔라피는 고정 IP 에서만 문자를 받아줘서, Fixie(고정 IP 중계)를 거쳐서 보내요.
-// Secret FIXIE_URL = Fixie 의 Proxy URL (http://fixie:비밀번호@...usefixie.com:80)
-let proxyClientCache: Deno.HttpClient | null = null;
-function proxyClient(): Deno.HttpClient | undefined {
-  const raw = Deno.env.get('FIXIE_URL');
-  if (!raw) return undefined;
-  if (typeof Deno.createHttpClient !== 'function') throw new Error('Deno.createHttpClient is not available here');
-  if (!proxyClientCache) {
-    const u = new URL(raw);
-    proxyClientCache = Deno.createHttpClient({
-      proxy: {
-        url: `${u.protocol}//${u.host}`,
-        basicAuth: { username: decodeURIComponent(u.username), password: decodeURIComponent(u.password) },
-      },
-    });
+  const base = `${Deno.env.get('SUPABASE_URL')}/rest/v1/push_subscriptions`;
+  const res = await fetch(`${base}?select=endpoint,subscription`, { headers: restHeaders() });
+  if (!res.ok) throw new Error(`push_subscriptions: ${res.status} ${await res.text()}`);
+  const subs: { endpoint: string; subscription: unknown }[] = await res.json();
+
+  let sent = 0;
+  for (const s of subs) {
+    try {
+      await webpush.sendNotification(s.subscription, JSON.stringify(message), { TTL: 86400, urgency: 'high' });
+      sent++;
+    } catch (error) {
+      const status = (error as { statusCode?: number }).statusCode;
+      if (status === 404 || status === 410) {
+        // 알림을 끈 기기는 목록에서 지워요
+        await fetch(`${base}?endpoint=eq.${encodeURIComponent(s.endpoint)}`, { method: 'DELETE', headers: restHeaders() });
+      } else {
+        console.error('push failed', status, error);
+      }
+    }
   }
-  return proxyClientCache;
+  return { devices: subs.length, sent };
 }
 
-async function sendSms(toNumber: string, text: string) {
-  const apiKey = Deno.env.get('SOLAPI_API_KEY');
-  const apiSecret = Deno.env.get('SOLAPI_API_SECRET');
-  const from = Deno.env.get('SOLAPI_SENDER')?.replace(/\D/g, '');
-  const to = toNumber.replace(/\D/g, '');
-  if (!apiKey || !apiSecret || !from || !to) return false;
-
-  const date = new Date().toISOString();
-  const salt = crypto.randomUUID().replace(/-/g, '');
-  const signature = await hmacHex(apiSecret, date + salt);
-  const res = await fetch('https://api.solapi.com/messages/v4/send', {
-    method: 'POST',
-    headers: {
-      Authorization: `HMAC-SHA256 apiKey=${apiKey}, date=${date}, salt=${salt}, signature=${signature}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ message: { to, from, text } }),
-    client: proxyClient(),
-  } as RequestInit & { client?: Deno.HttpClient });
-  if (!res.ok) throw new Error(`solapi: ${res.status} ${await res.text()}`);
-  await res.body?.cancel();
-  return true;
+async function notifyNewBooking(r: Reservation & { company?: string; people?: number }) {
+  return await pushAll({
+    title: '새 예약이 들어왔어요',
+    body: newBookingText(r),
+    url: `admin.html#/r/${r.id}`,
+  });
 }
-
 // ---- 이미 있는 예약 한 번에 옮기기 -------------------------------------------
 async function backfill(token: string, calendar: string) {
   const from = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
@@ -215,22 +196,10 @@ Deno.serve(async (req) => {
     const calendar = Deno.env.get('GOOGLE_CALENDAR_ID');
     if (!calendar) throw new Error('GOOGLE_CALENDAR_ID secret is missing');
     const payload = await req.json().catch(() => ({}));
-    if (payload.whoami) {
-      // 솔라피 허용 대상 등록용: 이 함수가 어느 서버(IP·지역)에서 실행되는지 알려줘요 {"whoami": true}
-      const ip = await fetch('https://api.ipify.org').then(res => res.text()).catch(() => 'unknown');
-      let proxyIp = 'FIXIE_URL not set';
-      try {
-        const client = proxyClient();
-        if (client) proxyIp = await fetch('https://api.ipify.org', { client } as RequestInit & { client?: Deno.HttpClient }).then(res => res.text());
-      } catch (error) {
-        proxyIp = `error: ${error instanceof Error ? error.message : error}`;
-      }
-      return Response.json({ ip, proxyIp, region: Deno.env.get('SB_REGION') ?? Deno.env.get('DENO_REGION') ?? 'unknown' });
-    }
-    if (payload.test_sms) {
-      // 문자 시험: {"test_sms": "01012345678"} → 그 번호로 손님용 접수 문자를 보내봐요
-      const sent = await sendSms(String(payload.test_sms), CUSTOMER_THANKS);
-      return Response.json(sent ? { ok: true, sms: 'sent' } : { ok: false, error: 'SOLAPI_API_KEY / SOLAPI_API_SECRET / SOLAPI_SENDER secrets missing' });
+    if (payload.test_push) {
+      // 알림 시험: {"test_push": true} → 알림 켜 둔 기기로 시험 알림을 보내요
+      const result = await pushAll({ title: '알림 시험', body: '새 예약 알림이 이렇게 와요 🎉', url: 'admin.html' });
+      return Response.json({ ok: true, ...result });
     }
     const token = await googleToken();
 
@@ -245,7 +214,7 @@ Deno.serve(async (req) => {
     } else if (payload.record) {
       const fromCustomer = payload.type === 'INSERT' && !String(payload.record.admin_memo ?? '').trim();
       if (fromCustomer) {
-        // 문자 알림이 실패해도 캘린더 동기화는 계속해요
+        // 알림이 실패해도 캘린더 동기화는 계속해요
         await notifyNewBooking(payload.record).catch(error => console.error(error));
       }
       await sync(token, calendar, payload.record);
