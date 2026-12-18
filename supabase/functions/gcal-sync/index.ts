@@ -113,8 +113,9 @@ async function sync(token: string, calendar: string, r: Reservation) {
   else await deleteEvent(token, calendar, r.id);
 }
 
-// ---- 새 예약 문자 알림 (솔라피) ----------------------------------------------
-// 손님이 홈페이지로 예약했을 때만 사장님 휴대폰으로 문자를 보내요.
+// ---- 새 예약 문자 (솔라피) ---------------------------------------------------
+// 손님이 홈페이지로 예약했을 때만: 손님에게 접수 감사 문자, 사장님에게 새 예약 알림 문자.
+// (자세한 안내문은 사장님이 관리자 페이지 '문자 보내기'로 아이폰에서 직접 보내요)
 // (관리자 페이지 '직접 추가'는 admin_memo 가 '[직접 추가]' 로 시작해서 제외돼요)
 // 필요한 Secrets: SOLAPI_API_KEY, SOLAPI_API_SECRET, SOLAPI_SENDER(등록한 발신번호), OWNER_PHONE(알림 받을 번호)
 // 없으면 문자 알림만 건너뛰어요.
@@ -142,11 +143,22 @@ async function hmacHex(secret: string, text: string) {
   return [...new Uint8Array(sig)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
-async function notifyOwner(r: Reservation & { company?: string; people?: number }) {
+// 손님에게 예약 접수 즉시 자동으로 보내는 문자 (단문)
+const CUSTOMER_THANKS = '[아비시 스튜디오]\n예약해주셔서 감사합니다\n곧 안내문을 전송해드릴게요!';
+
+// 손님 새 예약: 손님에게 접수 문자, (OWNER_PHONE 이 있으면) 사장님께 알림 문자
+async function notifyNewBooking(r: Reservation & { company?: string; people?: number; phone?: string }) {
+  // 하나가 실패해도 다른 문자는 보내요
+  if (r.phone) await sendSms(r.phone, CUSTOMER_THANKS).catch(error => console.error(error));
+  const owner = Deno.env.get('OWNER_PHONE');
+  if (owner) await sendSms(owner, newBookingText(r)).catch(error => console.error(error));
+}
+
+async function sendSms(toNumber: string, text: string) {
   const apiKey = Deno.env.get('SOLAPI_API_KEY');
   const apiSecret = Deno.env.get('SOLAPI_API_SECRET');
   const from = Deno.env.get('SOLAPI_SENDER')?.replace(/\D/g, '');
-  const to = Deno.env.get('OWNER_PHONE')?.replace(/\D/g, '');
+  const to = toNumber.replace(/\D/g, '');
   if (!apiKey || !apiSecret || !from || !to) return false;
 
   const date = new Date().toISOString();
@@ -158,7 +170,7 @@ async function notifyOwner(r: Reservation & { company?: string; people?: number 
       Authorization: `HMAC-SHA256 apiKey=${apiKey}, date=${date}, salt=${salt}, signature=${signature}`,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ message: { to, from, text: newBookingText(r) } }),
+    body: JSON.stringify({ message: { to, from, text } }),
   });
   if (!res.ok) throw new Error(`solapi: ${res.status} ${await res.text()}`);
   await res.body?.cancel();
@@ -184,9 +196,9 @@ Deno.serve(async (req) => {
     if (!calendar) throw new Error('GOOGLE_CALENDAR_ID secret is missing');
     const payload = await req.json().catch(() => ({}));
     if (payload.test_sms) {
-      // 문자 알림 시험: {"test_sms": true}
-      const sent = await notifyOwner({ id: 0, shoot_date: new Date().toISOString().slice(0, 10), checkin: 660, checkout: 900, status: 'new', company: '테스트', people: 4 });
-      return Response.json(sent ? { ok: true, sms: 'sent' } : { ok: false, error: 'SOLAPI_* / OWNER_PHONE secrets missing' });
+      // 문자 시험: {"test_sms": "01012345678"} → 그 번호로 손님용 접수 문자를 보내봐요
+      const sent = await sendSms(String(payload.test_sms), CUSTOMER_THANKS);
+      return Response.json(sent ? { ok: true, sms: 'sent' } : { ok: false, error: 'SOLAPI_API_KEY / SOLAPI_API_SECRET / SOLAPI_SENDER secrets missing' });
     }
     const token = await googleToken();
 
@@ -202,7 +214,7 @@ Deno.serve(async (req) => {
       const fromCustomer = payload.type === 'INSERT' && !String(payload.record.admin_memo ?? '').trim();
       if (fromCustomer) {
         // 문자 알림이 실패해도 캘린더 동기화는 계속해요
-        await notifyOwner(payload.record).catch(error => console.error(error));
+        await notifyNewBooking(payload.record).catch(error => console.error(error));
       }
       await sync(token, calendar, payload.record);
     } else {
