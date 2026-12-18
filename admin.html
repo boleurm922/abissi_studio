@@ -780,7 +780,7 @@
         actions.push(h('button', { class: 'btn', type: 'button', onClick: () => changeStatus(r, 'new') }, '취소 되돌리기'));
       }
 
-      const discountInput = h('input', { type: 'number', min: '0', step: '1000', value: String(r.discount || 0), 'aria-label': '할인 금액' });
+      const discountInput = h('input', { type: 'number', min: '0', step: '1', inputmode: 'numeric', value: String(r.discount || 0), 'aria-label': '할인 금액' });
       const memo = h('textarea', { id: 'memo', maxlength: '1000', placeholder: '나만 보는 메모 (손님에게는 안 보여요)' }, r.admin_memo || '');
       const memoSaved = h('span', { class: 'saved' });
 
@@ -834,7 +834,7 @@
           h('div', { class: 'final' }, h('span', {}, r.vat > 0 ? '최종 결제 금액 (부가세 포함)' : '최종 결제 금액'), h('span', {}, won(r.total))),
           h('form', { class: 'inline-form', onSubmit: async event => {
             event.preventDefault();
-            const discount = Math.max(0, Math.min(Number(discountInput.value) || 0, r.base_amount + r.extra_amount));
+            const discount = Math.max(0, Math.min(Math.round(Number(discountInput.value) || 0), r.base_amount + r.extra_amount));
             const sub = r.base_amount + r.extra_amount - discount;
             const vat = r.receipt_type === 'none' ? 0 : Math.round(sub * 0.1);
             const updated = await updateRow(r, { discount, vat, total: sub + vat });
@@ -893,7 +893,7 @@
         h('option', { value: 'none', selected: receiptType === 'none' }, '발행 안 함'),
         h('option', { value: 'invoice', selected: receiptType === 'invoice' }, '세금계산서'),
         h('option', { value: 'cash', selected: receiptType === 'cash' }, '현금영수증'));
-      const discount = h('input', { id: 'n-discount', type: 'number', min: '0', step: '1000', value: String(editing ? r.discount || 0 : 0) });
+      const discount = h('input', { id: 'n-discount', type: 'number', min: '0', step: '1', inputmode: 'numeric', value: String(editing ? r.discount || 0 : 0) });
       const memo = h('textarea', { id: 'n-memo', maxlength: '2000', placeholder: '예: 카톡으로 받은 예약' }, editing ? r.admin_memo || '' : '');
       let status = editing ? r.status : 'pending';
       const statusButtons = [['pending', '입금 대기'], ['confirmed', '예약 확정']].map(([value, label]) =>
@@ -912,7 +912,7 @@
         const keepPrice = editing && hours === (r.checkout - r.checkin) / 60 && Number(people.value) === r.people;
         const base = keepPrice ? r.base_amount : Math.round(70000 * hours);
         const extra = keepPrice ? r.extra_amount : Math.round(Math.max(0, Number(people.value || 0) - 4) * 5000 * hours);
-        const disc = Math.max(0, Math.min(Number(discount.value) || 0, base + extra));
+        const disc = Math.max(0, Math.min(Math.round(Number(discount.value) || 0), base + extra));
         const sub = base + extra - disc;
         const vat = receipt.value === 'none' ? 0 : Math.round(sub * 0.1);
         return { s, e, hours, base, extra, disc, sub, vat, total: sub + vat };
