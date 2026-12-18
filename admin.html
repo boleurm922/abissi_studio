@@ -187,6 +187,62 @@
     .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #171717; color: #fff; padding: 12px 18px; border-radius: 10px; font-size: 14px; z-index: 10; }
     .loading { padding: 60px 0; text-align: center; color: #6b6b6b; }
 
+    /* 데이터 */
+    .data-year { display: flex; align-items: center; gap: 2px; margin: 16px 0 14px -8px; }
+    .data-year h2 { margin: 0 4px; font-size: 19px; }
+    .data-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .data-card { border: 1px solid #e2dfd9; border-radius: 12px; padding: 14px 16px; min-width: 0; }
+    .data-card .k { font-size: 13px; color: #6b6b6b; }
+    .data-card .v { margin-top: 6px; font-size: 20px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .neg { color: #d64545 !important; }
+    .ytable { margin-top: 22px; border-top: 1px solid #e8e6e1; }
+    .yrow { display: grid; grid-template-columns: 44px repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; padding: 11px 8px; border: 0; border-bottom: 1px solid #eeece8; background: none; color: inherit; font: inherit; font-size: 14px; text-align: right; -webkit-tap-highlight-color: transparent; }
+    .yrow > :first-child { text-align: left; font-weight: 600; }
+    .yrow.head { color: #8a8a8a; font-size: 12px; font-weight: 600; padding-top: 9px; padding-bottom: 9px; }
+    button.yrow { cursor: pointer; }
+    .yrow.sel { background: #f3effe; }
+    .yrow.sel > :first-child { color: #6e40f0; }
+    .yrow.total { font-weight: 700; background: #f7f6f3; }
+    .yrow .muted { color: #c4c2bd; }
+    .yrow .pos { font-weight: 600; }
+    .cost-sec { margin-top: 30px; }
+    .data-final { margin: 6px 0 0; padding: 14px 16px; }
+    .cost-sec h3 { margin: 0 0 12px; font-size: 16px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+    .cost-sec h3 small { font-size: 12px; font-weight: 500; color: #8a8a8a; }
+    .money-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .money { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 0 12px; height: 48px; border: 1px solid #d9d6cf; border-radius: 10px; font-size: 14px; color: #555; }
+    .money input { min-width: 0; width: 100%; height: 40px; border: 0; text-align: right; font-size: 15px; font-weight: 600; background: transparent; outline: none; }
+    .money .unit { color: #8a8a8a; font-size: 13px; }
+    .fixed-edit { display: flex; flex-direction: column; gap: 8px; }
+    .fixed-line { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+    .fixed-line input, .misc-add input { height: 44px; min-width: 0; padding: 0 12px; border: 1px solid #d9d6cf; border-radius: 10px; font-size: 15px; background: #fff; }
+    .fixed-line input:last-child, .misc-add input[inputmode] { text-align: right; }
+    .alba-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+    .alba-grid .w { text-align: center; font-size: 11px; color: #8a8a8a; padding-bottom: 2px; }
+    .alba-cell { display: flex; flex-direction: column; gap: 2px; padding: 4px; border: 1px solid #eeece8; border-radius: 8px; min-width: 0; }
+    .alba-cell .d { font-size: 11px; color: #8a8a8a; padding-left: 2px; }
+    .alba-cell input { width: 100%; min-width: 0; height: 30px; padding: 0 2px; border: 0; border-radius: 6px; background: #f7f6f3; text-align: center; font-size: 14px; }
+    .alba-cell.has { border-color: #d8ccfb; }
+    .alba-cell.has input { background: #ede5fe; color: #5b2fe0; font-weight: 700; }
+    .misc-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto 32px; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid #eeece8; font-size: 14px; }
+    .misc-row .when { color: #8a8a8a; }
+    .misc-row .what { overflow-wrap: anywhere; }
+    .misc-row .amt { font-weight: 600; }
+    .misc-row .x { width: 32px; height: 32px; border: 0; border-radius: 8px; background: #f3f1ed; color: #8a8a8a; }
+    .misc-add { display: grid; grid-template-columns: 150px minmax(0, 1fr) 120px auto; gap: 8px; margin-top: 12px; }
+    .misc-add .btn { height: 44px; }
+    @media (max-width: 700px) {
+      .data-cards { gap: 6px; }
+      .data-card { padding: 10px; border-radius: 10px; }
+      .data-card .k { font-size: 11.5px; }
+      .data-card .v { font-size: 14.5px; }
+      .yrow { grid-template-columns: 34px repeat(3, minmax(0, 1fr)); gap: 4px; padding: 10px 2px; font-size: 12.5px; }
+      .money-grid { grid-template-columns: 1fr; }
+      .misc-add { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+      .misc-add input[type="date"] { grid-column: 1 / -1; }
+      .misc-add .btn { grid-column: 1 / -1; }
+      .alba-cell input, .money input, .fixed-line input, .misc-add input { font-size: 16px; }
+    }
     /* 예약 목록(데이터) */
     .list-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 18px 0 12px; }
     .list-tools select, .list-tools input { height: 40px; padding: 0 12px; border: 1px solid #d9d6cf; border-radius: 10px; background: #fff; font-size: 14px; }
@@ -689,16 +745,261 @@
       draw();
     }
 
-    // ---------- 데이터 (준비 중) ----------
-    function renderData() {
-      shell(h('main', { class: 'wrap narrow' },
-        h('header', { class: 'page-head' },
-          h('a', { href: '#/', class: 'back', 'aria-label': '달력으로 돌아가기', html: ICON.back }),
-          h('h1', {}, '데이터')
-        ),
-        h('p', { class: 'empty' }, '데이터 화면은 준비 중이에요.')
-      ));
+    // ---------- 데이터 (들어온 돈 · 나가는 비용 · 순수익) ----------
+    // 들어온 돈 = 그 달 대관일 예약 금액 합계 (취소 제외)
+    // 나가는 비용 = 고정비(월세 등) + 전기·수도·가스·광고비 + 알바비 + 기타 지출
+    const dataState = { year: now.getFullYear(), month: now.getMonth() + 1 };
+    const BILL_KINDS = ['전기', '수도', '가스', '광고비'];
+    const FIXED_DEFAULT = ['월세', '인터넷', '기타'];
+    const ym = (y, m) => `${y}-${pad(m)}`;
+    const thisYm = ym(now.getFullYear(), now.getMonth() + 1);
+    const digits = v => Number(String(v || '').replace(/[^\d]/g, '')) || 0;
+
+    // 알바: "2" = 2만원, "2+3" = 5만원 (1000 이상은 원 그대로)
+    function albaAmount(text) {
+      return String(text || '').split('+')
+        .map(s => Number(s.replace(/[^\d.]/g, '')))
+        .filter(n => n > 0)
+        .reduce((sum, n) => sum + Math.round(n < 1000 ? n * 10000 : n), 0);
     }
+
+    async function renderData() {
+      shell(h('p', { class: 'loading' }, '불러오는 중…'));
+      const y = dataState.year;
+      const [resv, exp, fix] = await Promise.all([
+        sb.from('reservations').select('shoot_date, total, status').gte('shoot_date', `${y}-01-01`).lte('shoot_date', `${y}-12-31`),
+        sb.from('expenses').select('id, month, kind, day, item, amount').like('month', `${y}-%`),
+        sb.from('fixed_costs').select('name, from_month, amount')
+      ]);
+      if (location.hash !== '#/data') return;
+      const head = h('header', { class: 'page-head' },
+        h('a', { href: '#/', class: 'back', 'aria-label': '달력으로 돌아가기', html: ICON.back }),
+        h('h1', {}, '데이터'));
+      if (exp.error || fix.error) {
+        shell(h('main', { class: 'wrap narrow' }, head,
+          h('p', { class: 'empty', style: 'margin-top:20px' }, '비용을 저장할 곳이 아직 없어요. supabase/data.sql 을 Supabase SQL Editor 에서 한 번 실행해 주세요.')));
+        return;
+      }
+      if (resv.error) toast('예약 금액을 불러오지 못했어요.');
+      const reservations = resv.data || [];
+      const expenses = exp.data || [];
+      const fixedRows = fix.data || [];
+
+      function fixedFor(key) {
+        const latest = {};
+        fixedRows.filter(f => f.from_month <= key)
+          .sort((a, b) => (a.from_month < b.from_month ? -1 : 1))
+          .forEach(f => { latest[f.name] = f.amount; });
+        return Object.entries(latest).filter(([, amount]) => amount > 0);
+      }
+      function calc(m) {
+        const key = ym(y, m);
+        const income = reservations.filter(r => r.status !== 'cancelled' && r.shoot_date.startsWith(key))
+          .reduce((sum, r) => sum + (r.total || 0), 0);
+        const rows = expenses.filter(e => e.month === key);
+        const counted = key <= thisYm;              // 고정비는 지난달·이번 달까지만 더해요
+        const fixed = counted ? fixedFor(key) : [];
+        const kindSum = k => rows.filter(e => e.kind === k).reduce((sum, e) => sum + e.amount, 0);
+        const fixedOf = name => (fixed.find(([n]) => n === name) || [, 0])[1];
+        const rent = fixedOf('월세');
+        const utility = kindSum('전기') + kindSum('수도') + kindSum('가스') + fixedOf('인터넷');
+        const ads = kindSum('광고비');
+        const alba = kindSum('알바');
+        const etc = fixed.filter(([n]) => n !== '월세' && n !== '인터넷').reduce((sum, [, a]) => sum + a, 0) + kindSum('지출');
+        const out = rent + utility + ads + alba + etc;
+        return { key, income, rent, utility, ads, alba, etc, out, net: income - out, hasCost: counted || rows.length > 0 };
+      }
+      const signed = n => (n < 0 ? `-${won(-n)}` : won(n));
+
+      const cards = h('div', { class: 'data-cards' });
+      const table = h('div', { class: 'ytable' });
+      const monthBox = h('div');
+      const breakdown = h('div', { class: 'bill' });
+
+      function refresh() {
+        const c = calc(dataState.month);
+        cards.replaceChildren(
+          h('div', { class: 'data-card' }, h('div', { class: 'k' }, `${dataState.month}월 들어온 돈`), h('div', { class: 'v' }, won(c.income))),
+          h('div', { class: 'data-card' }, h('div', { class: 'k' }, '나가는 비용'), h('div', { class: 'v' }, c.hasCost ? won(c.out) : '-')),
+          h('div', { class: 'data-card' }, h('div', { class: 'k' }, '순수익'), h('div', { class: c.hasCost && c.net < 0 ? 'v neg' : 'v' }, c.hasCost ? signed(c.net) : '-')));
+        const months = Array.from({ length: 12 }, (_, i) => calc(i + 1));
+        const tot = months.reduce((s, c) => ({ income: s.income + c.income, out: s.out + (c.hasCost ? c.out : 0) }), { income: 0, out: 0 });
+        table.replaceChildren(
+          h('div', { class: 'yrow head' }, h('span', {}, '월'), h('span', {}, '들어온 돈'), h('span', {}, '나가는 비용'), h('span', {}, '순수익')),
+          ...months.map((c, i) => h('button', {
+            type: 'button', class: i + 1 === dataState.month ? 'yrow sel' : 'yrow',
+            onClick: () => { dataState.month = i + 1; buildMonth(); refresh(); }
+          },
+            h('span', {}, `${i + 1}월`),
+            h('span', { class: c.income ? null : 'muted' }, c.income ? won(c.income) : '-'),
+            h('span', { class: c.hasCost && c.out ? null : 'muted' }, c.hasCost && c.out ? won(c.out) : '-'),
+            h('span', { class: !c.hasCost || (!c.income && !c.out) ? 'muted' : c.net < 0 ? 'neg' : 'pos' }, c.hasCost && (c.income || c.out) ? signed(c.net) : '-'))),
+          h('div', { class: 'yrow total' }, h('span', {}, '합계'), h('span', {}, won(tot.income)), h('span', {}, won(tot.out)),
+            h('span', { class: tot.income - tot.out < 0 ? 'neg' : null }, signed(tot.income - tot.out))));
+        breakdown.replaceChildren(...[...[
+          ['월세', c.rent], ['관리비 (전기·수도·가스·인터넷)', c.utility], ['광고비', c.ads], ['알바비', c.alba], ['기타', c.etc]
+        ].map(([k, v]) => h('div', { class: 'row' }, h('span', {}, k), h('span', {}, won(v)))),
+        h('div', { class: 'final data-final' }, h('span', {}, '나가는 비용 합계'), h('span', {}, won(c.out))),
+        c.key > thisYm ? h('p', { class: 'hint', style: 'margin:0' }, '아직 오지 않은 달이라 고정비는 그 달이 되면 더해져요.') : null].filter(Boolean));
+      }
+
+      // 비용 한 줄 저장 (금액이 0이면 지워요)
+      async function saveExpense(key, kind, day, fields) {
+        const existing = expenses.find(e => e.month === key && e.kind === kind && (day ? e.day === day : true));
+        let error = null;
+        if (!fields.amount) {
+          if (existing) {
+            ({ error } = await sb.from('expenses').delete().eq('id', existing.id));
+            if (!error) expenses.splice(expenses.indexOf(existing), 1);
+          }
+        } else if (existing) {
+          ({ error } = await sb.from('expenses').update(fields).eq('id', existing.id));
+          if (!error) Object.assign(existing, fields);
+        } else {
+          const res = await sb.from('expenses').insert({ month: key, kind, day: day || null, ...fields }).select().single();
+          error = res.error;
+          if (!error) expenses.push(res.data);
+        }
+        if (error) { toast('저장하지 못했어요. 다시 시도해주세요.'); return false; }
+        refresh();
+        return true;
+      }
+
+      function buildMonth() {
+        const m = dataState.month;
+        const key = ym(y, m);
+        const rows = () => expenses.filter(e => e.month === key);
+
+        // 1) 고정비
+        const fixedBox = h('div');
+        function drawFixed(editing) {
+          const list = fixedFor(key);
+          if (!editing) {
+            fixedBox.replaceChildren(
+              list.length
+                ? h('div', { class: 'bill', style: 'margin-top:0' }, list.map(([n, a]) => h('div', { class: 'row' }, h('span', {}, n), h('span', {}, won(a)))))
+                : h('p', { class: 'hint', style: 'margin:0' }, '월세처럼 매달 같은 돈을 한 번만 적어 두면 매달 자동으로 더해져요.'),
+              h('button', { type: 'button', class: 'btn small', style: 'margin-top:12px', onClick: () => drawFixed(true) }, list.length ? '고정비 바꾸기' : '고정비 적기'));
+            return;
+          }
+          const names = list.length ? list.map(([n]) => n) : FIXED_DEFAULT;
+          const lines = h('div', { class: 'fixed-edit' });
+          const addLine = (name = '', amount = '') => lines.append(h('div', { class: 'fixed-line' },
+            h('input', { type: 'text', maxlength: '20', placeholder: '항목 (예: 월세)', value: name || null }),
+            h('input', { type: 'text', inputmode: 'numeric', placeholder: '금액', value: amount ? Number(amount).toLocaleString('ko-KR') : null })));
+          names.forEach(n => addLine(n, (list.find(([x]) => x === n) || [, ''])[1]));
+          fixedBox.replaceChildren(lines,
+            h('button', { type: 'button', class: 'btn small', style: 'margin-top:8px', onClick: () => addLine() }, '+ 항목 추가'),
+            h('p', { class: 'hint' }, `${m}월부터 이 금액으로 계산해요. 그 전 달은 그대로예요. 빼려면 금액을 지우세요.`),
+            h('div', { class: 'actions', style: 'margin-top:8px' },
+              h('button', { type: 'button', class: 'btn small primary', onClick: async () => {
+                const entries = [...lines.children].map(line => {
+                  const [n, a] = line.querySelectorAll('input');
+                  return { name: n.value.trim(), from_month: key, amount: digits(a.value) };
+                }).filter(e => e.name);
+                list.forEach(([n]) => { if (!entries.some(e => e.name === n)) entries.push({ name: n, from_month: key, amount: 0 }); });
+                if (!entries.length) { drawFixed(false); return; }
+                const { data, error } = await sb.from('fixed_costs').upsert(entries, { onConflict: 'name,from_month' }).select();
+                if (error) { toast('저장하지 못했어요. 다시 시도해주세요.'); return; }
+                (data || []).forEach(d => {
+                  const i = fixedRows.findIndex(f => f.name === d.name && f.from_month === d.from_month);
+                  if (i >= 0) fixedRows[i] = d; else fixedRows.push(d);
+                });
+                toast('고정비를 저장했어요.');
+                drawFixed(false); refresh();
+              } }, `${m}월부터 적용`),
+              h('button', { type: 'button', class: 'btn small', onClick: () => drawFixed(false) }, '취소')));
+        }
+        drawFixed(false);
+
+        // 2) 전기·수도·가스·광고비
+        const bills = h('div', { class: 'money-grid' }, BILL_KINDS.map(kind => {
+          const cur = rows().find(e => e.kind === kind);
+          const input = h('input', { type: 'text', inputmode: 'numeric', placeholder: '0', value: cur ? cur.amount.toLocaleString('ko-KR') : null, 'aria-label': `${m}월 ${kind}` });
+          input.addEventListener('change', async () => {
+            const amount = digits(input.value);
+            if (await saveExpense(key, kind, null, { amount })) {
+              input.value = amount ? amount.toLocaleString('ko-KR') : '';
+              toast(`${kind} 저장했어요.`);
+            }
+          });
+          return h('label', { class: 'money' }, h('span', {}, kind), input, h('span', { class: 'unit' }, '원'));
+        }));
+
+        // 3) 알바비 달력
+        const first = new Date(y, m - 1, 1);
+        const days = new Date(y, m, 0).getDate();
+        const albaGrid = h('div', { class: 'alba-grid' },
+          ['일', '월', '화', '수', '목', '금', '토'].map(w => h('span', { class: 'w' }, w)),
+          Array.from({ length: first.getDay() }, () => h('span')),
+          Array.from({ length: days }, (_, i) => {
+            const day = `${key}-${pad(i + 1)}`;
+            const cur = rows().find(e => e.kind === '알바' && e.day === day);
+            const input = h('input', { type: 'text', value: cur ? cur.item || String(cur.amount / 10000) : null, 'aria-label': `${m}월 ${i + 1}일 알바비(만원)` });
+            const cell = h('label', { class: cur ? 'alba-cell has' : 'alba-cell' }, h('span', { class: 'd' }, String(i + 1)), input);
+            input.addEventListener('change', async () => {
+              const text = input.value.replace(/\s/g, '');
+              const amount = albaAmount(text);
+              if (await saveExpense(key, '알바', day, { amount, item: text || null })) {
+                cell.classList.toggle('has', amount > 0);
+                if (!amount) input.value = '';
+              }
+            });
+            return cell;
+          }));
+
+        // 4) 기타 지출
+        const miscList = h('div', { class: 'misc-list' });
+        function drawMisc() {
+          const list = rows().filter(e => e.kind === '지출').sort((a, b) => (a.day < b.day ? -1 : 1));
+          miscList.replaceChildren(...(list.length ? list.map(e => h('div', { class: 'misc-row' },
+            h('span', { class: 'when' }, e.day ? `${Number(e.day.slice(5, 7))}/${Number(e.day.slice(8))}` : ''),
+            h('span', { class: 'what' }, e.item || '-'),
+            h('span', { class: 'amt' }, won(e.amount)),
+            h('button', { type: 'button', class: 'x', 'aria-label': `${e.item} 지우기`, onClick: async () => {
+              if (!confirm(`'${e.item || '지출'} ${won(e.amount)}'을 지울까요?`)) return;
+              const { error } = await sb.from('expenses').delete().eq('id', e.id);
+              if (error) { toast('지우지 못했어요.'); return; }
+              expenses.splice(expenses.indexOf(e), 1);
+              drawMisc(); refresh();
+            } }, '✕'))) : [h('p', { class: 'hint', style: 'margin:0 0 4px' }, '아직 없어요.')]));
+        }
+        drawMisc();
+        const defaultDay = key === thisYm ? keyOf(now) : `${key}-01`;
+        const miscDate = h('input', { type: 'date', value: defaultDay, min: `${key}-01`, max: `${key}-${pad(days)}`, 'aria-label': '날짜' });
+        const miscItem = h('input', { type: 'text', maxlength: '40', placeholder: '항목 (예: 소품 구입)', 'aria-label': '항목' });
+        const miscAmount = h('input', { type: 'text', inputmode: 'numeric', placeholder: '금액', 'aria-label': '금액' });
+        const miscForm = h('form', { class: 'misc-add', onSubmit: async event => {
+          event.preventDefault();
+          const amount = digits(miscAmount.value);
+          if (!miscItem.value.trim() || !amount) { toast('항목과 금액을 적어주세요.'); return; }
+          const day = miscDate.value || defaultDay;
+          const { data, error } = await sb.from('expenses').insert({ month: day.slice(0, 7), kind: '지출', day, item: miscItem.value.trim(), amount }).select().single();
+          if (error) { toast('저장하지 못했어요. 다시 시도해주세요.'); return; }
+          expenses.push(data);
+          miscItem.value = ''; miscAmount.value = '';
+          drawMisc(); refresh();
+          toast('지출을 추가했어요.');
+        } }, miscDate, miscItem, miscAmount, h('button', { type: 'submit', class: 'btn small primary' }, '추가'));
+
+        monthBox.replaceChildren(
+          h('section', { class: 'block' }, h('h2', {}, `${m}월 나가는 비용`), breakdown),
+          h('section', { class: 'cost-sec' }, h('h3', {}, '고정비', h('small', {}, '매달 같은 돈')), fixedBox),
+          h('section', { class: 'cost-sec' }, h('h3', {}, '공과금 · 광고비', h('small', {}, '칸을 벗어나면 저장돼요')), bills),
+          h('section', { class: 'cost-sec' }, h('h3', {}, '알바비', h('small', {}, '그날 나간 돈 · 2 = 2만원, 2+3도 돼요')), albaGrid),
+          h('section', { class: 'cost-sec' }, h('h3', {}, '기타 지출'), miscList, miscForm));
+      }
+
+      const yearBar = h('div', { class: 'data-year' },
+        h('button', { type: 'button', class: 'icon-btn', 'aria-label': '이전 해', html: ICON.prev, onClick: () => { dataState.year -= 1; renderData(); } }),
+        h('h2', {}, `${y}년`),
+        h('button', { type: 'button', class: 'icon-btn', 'aria-label': '다음 해', html: ICON.next, onClick: () => { dataState.year += 1; renderData(); } }));
+
+      buildMonth();
+      refresh();
+      shell(h('main', { class: 'wrap narrow' }, head, yearBar, cards, table, monthBox));
+    }
+
     // ---------- 달력 ----------
     async function renderCalendar() {
       shell(h('p', { class: 'loading' }, '불러오는 중…'));
