@@ -25,11 +25,27 @@
     }
 
     .topbar {
-      height: 44px;
+      min-height: 44px;
       display: flex;
       align-items: center;
-      margin: 0 0 4px;
+      gap: 8px;
+      margin: 0 0 10px;
     }
+
+    .pending-notice {
+      flex: 1;
+      margin: 0;
+      padding: 9px 12px;
+      border: 1px solid #f5c2c0;
+      border-radius: 10px;
+      background: #fdecec;
+      color: #d93025;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .pending-notice strong { display: block; font-size: 15px; font-weight: 800; }
+    .pending-notice b { font-weight: 800; }
 
     .back {
       display: grid;
@@ -237,6 +253,10 @@
       <button class="back" id="back" type="button" aria-label="이전 화면으로">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18 9 12l6-6"/></svg>
       </button>
+      <p class="pending-notice" role="note">
+        <strong>! 아직 예약 신청 중이에요</strong>
+        <span>아래 <b>예약 신청하기</b> 버튼을 눌러야 신청이 완료돼요</span>
+      </p>
     </header>
     <section class="card" aria-labelledby="reservation-title">
       <h1 class="card-title" id="reservation-title">예약 정보</h1>
