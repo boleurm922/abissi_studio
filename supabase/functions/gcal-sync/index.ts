@@ -154,6 +154,25 @@ async function notifyNewBooking(r: Reservation & { company?: string; people?: nu
   if (owner) await sendSms(owner, newBookingText(r)).catch(error => console.error(error));
 }
 
+// 솔라피는 고정 IP 에서만 문자를 받아줘서, Fixie(고정 IP 중계)를 거쳐서 보내요.
+// Secret FIXIE_URL = Fixie 의 Proxy URL (http://fixie:비밀번호@...usefixie.com:80)
+let proxyClientCache: Deno.HttpClient | null = null;
+function proxyClient(): Deno.HttpClient | undefined {
+  const raw = Deno.env.get('FIXIE_URL');
+  if (!raw) return undefined;
+  if (typeof Deno.createHttpClient !== 'function') throw new Error('Deno.createHttpClient is not available here');
+  if (!proxyClientCache) {
+    const u = new URL(raw);
+    proxyClientCache = Deno.createHttpClient({
+      proxy: {
+        url: `${u.protocol}//${u.host}`,
+        basicAuth: { username: decodeURIComponent(u.username), password: decodeURIComponent(u.password) },
+      },
+    });
+  }
+  return proxyClientCache;
+}
+
 async function sendSms(toNumber: string, text: string) {
   const apiKey = Deno.env.get('SOLAPI_API_KEY');
   const apiSecret = Deno.env.get('SOLAPI_API_SECRET');
@@ -171,7 +190,8 @@ async function sendSms(toNumber: string, text: string) {
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({ message: { to, from, text } }),
-  });
+    client: proxyClient(),
+  } as RequestInit & { client?: Deno.HttpClient });
   if (!res.ok) throw new Error(`solapi: ${res.status} ${await res.text()}`);
   await res.body?.cancel();
   return true;
@@ -198,7 +218,14 @@ Deno.serve(async (req) => {
     if (payload.whoami) {
       // 솔라피 허용 대상 등록용: 이 함수가 어느 서버(IP·지역)에서 실행되는지 알려줘요 {"whoami": true}
       const ip = await fetch('https://api.ipify.org').then(res => res.text()).catch(() => 'unknown');
-      return Response.json({ ip, region: Deno.env.get('SB_REGION') ?? Deno.env.get('DENO_REGION') ?? 'unknown' });
+      let proxyIp = 'FIXIE_URL not set';
+      try {
+        const client = proxyClient();
+        if (client) proxyIp = await fetch('https://api.ipify.org', { client } as RequestInit & { client?: Deno.HttpClient }).then(res => res.text());
+      } catch (error) {
+        proxyIp = `error: ${error instanceof Error ? error.message : error}`;
+      }
+      return Response.json({ ip, proxyIp, region: Deno.env.get('SB_REGION') ?? Deno.env.get('DENO_REGION') ?? 'unknown' });
     }
     if (payload.test_sms) {
       // 문자 시험: {"test_sms": "01012345678"} → 그 번호로 손님용 접수 문자를 보내봐요
