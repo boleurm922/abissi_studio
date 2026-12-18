@@ -181,6 +181,35 @@
     .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #171717; color: #fff; padding: 12px 18px; border-radius: 10px; font-size: 14px; z-index: 10; }
     .loading { padding: 60px 0; text-align: center; color: #6b6b6b; }
 
+    /* 예약 목록(데이터) */
+    .list-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 18px 0 12px; }
+    .list-tools select, .list-tools input { height: 40px; padding: 0 12px; border: 1px solid #d9d6cf; border-radius: 10px; background: #fff; font-size: 14px; }
+    .list-tools input { flex: 1 1 180px; min-width: 0; }
+    .list-tools .btn { height: 40px; }
+    .status-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; margin-bottom: 12px; }
+    .status-tabs button { flex: 0 0 auto; height: 34px; padding: 0 12px; border: 1px solid #e2dfd9; border-radius: 17px; background: #fff; color: #555; font-size: 13px; }
+    .status-tabs button[aria-pressed="true"] { border-color: #171717; background: #171717; color: #fff; font-weight: 700; }
+    .list-sum { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-bottom: 10px; color: #555; font-size: 14px; }
+    .list-sum b { color: #171717; }
+    .rtable { border-top: 1px solid #e8e6e1; }
+    .rrow { display: grid; grid-template-columns: 96px 110px 1.3fr 1.4fr 90px 20px; gap: 12px; align-items: center; padding: 14px 8px; border-bottom: 1px solid #eeece8; color: inherit; text-decoration: none; font-size: 14px; }
+    a.rrow:hover { background: #f7f6f3; }
+    .rhead { padding: 10px 8px; color: #8a8a8a; font-size: 12px; font-weight: 600; }
+    .rrow .sub { display: block; margin-top: 3px; color: #8a8a8a; font-size: 12.5px; }
+    .rrow .main { font-weight: 600; }
+    @media (max-width: 700px) {
+      .rhead { display: none; }
+      .rrow { grid-template-columns: 1fr auto; grid-template-areas: "stage applied" "date date" "who people"; gap: 6px 10px; padding: 14px 4px; }
+      .rrow > :nth-child(1) { grid-area: stage; }
+      .rrow > :nth-child(2) { grid-area: applied; text-align: right; color: #8a8a8a; font-size: 12.5px; }
+      .rrow > :nth-child(3) { grid-area: date; }
+      .rrow > :nth-child(4) { grid-area: who; }
+      .rrow > :nth-child(5) { grid-area: people; text-align: right; }
+      .rrow > :nth-child(6) { display: none; }
+      .rrow > :nth-child(2) .sub { display: inline; margin-left: 4px; }
+      .rrow > :nth-child(2)::before { content: "신청 "; }
+    }
+
     @media (max-width: 700px) {
       .wrap { padding: 18px 14px 48px; }
       .topbar { padding: 10px 14px; }
@@ -301,6 +330,7 @@
       const bar = h('header', { class: 'topbar' },
         h('a', { href: '#/', class: 'brand', style: 'text-decoration:none' }, h('small', {}, 'ADMIN'), '아비시 스튜디오'),
         h('span', { class: 'spacer' }),
+        h('button', { type: 'button', onClick: () => { location.hash = '#/list'; } }, '📋', h('span', { class: 'hide-m' }, ' 예약 목록')),
         pushButton(),
         h('button', { type: 'button', onClick: async () => { await sb.auth.signOut(); renderLogin(); } }, '로그아웃')
       );
@@ -440,6 +470,7 @@
       if (!session) return renderLogin();
       if (location.hash === '#/new') return renderNew();
       if (location.hash === '#/push') return renderPushSettings();
+      if (location.hash === '#/list') return renderList();
       const match = location.hash.match(/^#\/r\/(\d+)(\/message|\/edit)?$/);
       if (!match) return renderCalendar();
       const row = await getRow(Number(match[1]));
@@ -475,6 +506,100 @@
       const index = state.rows.findIndex(x => x.id === r.id);
       if (index >= 0) state.rows[index] = data;
       return data;
+    }
+
+    // ---------- 예약 목록(데이터) ----------
+    const listState = { stage: '전체', month: 'all', q: '' };
+    const STAGES = ['전체', '새 신청', '입금 대기', '예약 확정', '완료', '취소'];
+
+    function shortDate(key) {
+      const d = parseKey(key);
+      const yy = d.getFullYear() !== now.getFullYear() ? `${String(d.getFullYear()).slice(2)}. ` : '';
+      return `${yy}${d.getMonth() + 1}/${d.getDate()}(${WEEKDAYS[d.getDay()]})`;
+    }
+    function appliedInfo(r) {
+      const memo = r.admin_memo || '';
+      if (memo.startsWith('[엑셀 가져오기]')) return { date: '엑셀 이관', note: '' };
+      const date = shortDate(keyOf(new Date(r.created_at)));
+      return { date, note: memo.startsWith('[직접 추가]') ? '직접 추가' : '' };
+    }
+
+    async function renderList() {
+      shell(h('p', { class: 'loading' }, '불러오는 중…'));
+      const { data, error } = await sb.from('reservations')
+        .select('id, created_at, status, shoot_date, checkin, checkout, company, phone, people, vehicles, total, admin_memo')
+        .order('id', { ascending: false });
+      if (error) { shell(h('main', { class: 'wrap' }, h('p', { class: 'empty' }, '예약을 불러오지 못했어요.'))); return; }
+      const all = data || [];
+
+      const months = [...new Set(all.map(r => r.shoot_date.slice(0, 7)))].sort().reverse();
+      const monthSel = h('select', { 'aria-label': '대관 월' },
+        h('option', { value: 'all' }, '대관일 전체'),
+        months.map(m => h('option', { value: m, selected: m === listState.month }, `${m.slice(0, 4)}년 ${Number(m.slice(5))}월`)));
+      const search = h('input', { type: 'search', placeholder: '업체명·연락처 검색', value: listState.q || null });
+      const tabs = h('div', { class: 'status-tabs', role: 'group', 'aria-label': '예약 단계' });
+      const sum = h('div', { class: 'list-sum' });
+      const table = h('div', { class: 'rtable' });
+
+      function filtered() {
+        const q = listState.q.trim().toLowerCase();
+        const qDigits = q.replace(/\D/g, '');
+        return all.filter(r => (listState.month === 'all' || r.shoot_date.startsWith(listState.month))
+          && (listState.stage === '전체' || phaseOf(r).label === listState.stage)
+          && (!q || (r.company || '').toLowerCase().includes(q) || (qDigits && (r.phone || '').replace(/\D/g, '').includes(qDigits))));
+      }
+
+      function draw() {
+        const base = all.filter(r => listState.month === 'all' || r.shoot_date.startsWith(listState.month));
+        tabs.replaceChildren(...STAGES.map(s => {
+          const n = s === '전체' ? base.length : base.filter(r => phaseOf(r).label === s).length;
+          return h('button', { type: 'button', 'aria-pressed': String(listState.stage === s), onClick: () => { listState.stage = s; draw(); } }, `${s} ${n}`);
+        }));
+        const rows = filtered();
+        const live = rows.filter(r => r.status !== 'cancelled');
+        sum.replaceChildren(
+          h('span', {}, '예약 ', h('b', {}, `${rows.length}건`)),
+          h('span', {}, '합계 ', h('b', {}, won(live.reduce((s, r) => s + (r.total || 0), 0))), ' (취소 제외)'),
+          h('span', {}, '이용 ', h('b', {}, `${live.reduce((s, r) => s + hoursOf(r), 0)}시간`)));
+        table.replaceChildren(
+          h('div', { class: 'rrow rhead', 'aria-hidden': 'true' },
+            h('span', {}, '예약 단계'), h('span', {}, '신청일'), h('span', {}, '대관일'), h('span', {}, '업체'), h('span', {}, '인원'), h('span', {})),
+          ...(rows.length ? rows.map(r => {
+            const phase = phaseOf(r);
+            const applied = appliedInfo(r);
+            return h('a', { href: `#/r/${r.id}`, class: 'rrow' },
+              h('span', {}, h('span', { class: `chip ${phase.cls}` }, phase.label)),
+              h('span', {}, applied.date, applied.note ? h('span', { class: 'sub' }, applied.note) : null),
+              h('span', {}, h('span', { class: 'main' }, shortDate(r.shoot_date)), h('span', { class: 'sub' }, `${fmtTime(r.checkin)} ~ ${fmtTime(r.checkout)} (${hoursOf(r)}시간)`)),
+              h('span', {}, h('span', { class: 'main' }, r.company || '-'), h('span', { class: 'sub' }, r.phone || '-')),
+              h('span', {}, `${r.people}명`, h('span', { class: 'sub' }, `차량 ${r.vehicles || 0}대`)),
+              h('span', { html: ICON.chev }));
+          }) : [h('p', { class: 'empty', style: 'margin-top:14px' }, '조건에 맞는 예약이 없어요.')]));
+      }
+
+      function downloadCsv() {
+        const rows = filtered();
+        const cell = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+        const lines = [['예약번호', '예약 단계', '신청일', '대관일', '시작', '종료', '이용 시간', '업체명', '연락처', '인원', '차량', '금액']]
+          .concat(rows.map(r => [r.id, phaseOf(r).label, appliedInfo(r).date, r.shoot_date, fmtTime(r.checkin), fmtTime(r.checkout), hoursOf(r), r.company, r.phone, r.people, r.vehicles || 0, r.total || 0]));
+        const csv = '﻿' + lines.map(line => line.map(cell).join(',')).join('\r\n');
+        const link = h('a', { href: URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })), download: `아비시-예약-${keyOf(new Date())}.csv` });
+        document.body.append(link); link.click(); link.remove();
+      }
+
+      monthSel.addEventListener('change', () => { listState.month = monthSel.value; draw(); });
+      search.addEventListener('input', () => { listState.q = search.value; draw(); });
+
+      shell(h('main', { class: 'wrap' },
+        h('header', { class: 'page-head' },
+          h('a', { href: '#/', class: 'back', 'aria-label': '달력으로 돌아가기', html: ICON.back }),
+          h('h1', {}, '예약 목록')
+        ),
+        h('div', { class: 'list-tools' }, monthSel, search,
+          h('button', { type: 'button', class: 'btn small', onClick: downloadCsv }, '엑셀 다운로드')),
+        tabs, sum, table
+      ));
+      draw();
     }
 
     // ---------- 달력 ----------
