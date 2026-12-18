@@ -258,6 +258,7 @@
     .gw-grid .gt { font-weight: 700; color: #171717; }
     .gw-grid .sel { background: #f3effe; }
     .gw-grid .gm.sel { color: #6e40f0; }
+    .gw-grid.money .gh:nth-child(2), .gw-grid.money .gt:not(.tot) { color: #171717; }
     .gw-grid .tot { background: #f7f6f3; font-weight: 700; color: #171717; border-bottom: 0; }
     .grid-editor { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto; gap: 8px; align-items: center; margin-bottom: 12px; padding: 12px; border-radius: 12px; background: #fff; border: 1.5px solid #6e40f0; }
     .grid-editor[hidden] { display: none; }
@@ -276,6 +277,10 @@
       .gw-grid > * { padding: 9px 3px; }
       .gw-grid .gc { font-size: 11.5px; }
       .gw-grid .gh { font-size: 11px; }
+      .gw-grid.money { font-size: 10.5px; }
+      .gw-grid.money > * { padding: 9px 2px; }
+      .gw-grid.money .gc { font-size: 10.5px; }
+      .gw-grid.money .gh { font-size: 10px; white-space: normal; word-break: keep-all; }
       .grid-editor { grid-template-columns: minmax(0, 1fr) auto; }
       .grid-editor .ge-label { grid-column: 1 / -1; flex-direction: row; align-items: baseline; gap: 8px; }
       .grid-editor input { grid-column: 1 / 2; }
@@ -1111,6 +1116,94 @@
             h('p', { class: 'hint' }, '칸을 누르면 금액과 메모를 적거나 고칠 수 있어요. 보라색 점이 있는 칸은 메모가 있어요. 지우려면 비우고 저장하세요.'));
         }
 
+        // 금액관리: 1~12월 × (나가는 비용 · 월세 · 관리비 · 광고비 · 알바비 · 기타)
+        // 월세·기타처럼 매달 같은 금액은 칸을 눌러 고치고, 관리비·광고비·알바비는 누르면 그 버튼으로 가요
+        function moneyGrid() {
+          const fixedNames = [...new Set(fixedRows.map(f => f.name))].filter(n => !GWANRI_FIXED.includes(n));
+          const ownFixed = ['월세', ...fixedNames.filter(n => n !== '월세' && n !== '기타').sort(), ...(dataState.moneyExtra || [])]
+            .filter((n, i, a) => a.indexOf(n) === i && n !== '기타');
+          const fixedAmount = (mk, name) => ((fixedFor(mk).find(([n]) => n === name) || [, 0])[1]);
+          const spend = mk => expenses.filter(e => e.month === mk && e.kind === '지출').reduce((s, e) => s + e.amount, 0);
+          const memoRow = (mk, name) => expenses.find(e => e.kind === '메모' && e.month === mk && e.item === name);
+
+          const editor = h('form', { class: 'grid-editor', hidden: true });
+          function openEditor(mk, name) {
+            const mm = Number(mk.slice(5));
+            const input = h('input', { type: 'text', inputmode: 'numeric', class: 'amt-in', placeholder: '0', value: comma(fixedAmount(mk, name)) || null, 'aria-label': `${mm}월 ${name}` });
+            const oldMemo = memoRow(mk, name);
+            const memoInput = h('textarea', { class: 'ge-memo', rows: '2', maxlength: '300', placeholder: '메모 (예: 12/1 자동이체)', 'aria-label': `${mm}월 ${name} 메모` }, oldMemo ? oldMemo.memo || '' : '');
+            const extraSpend = name === '기타' ? spend(mk) : 0;
+            editor.replaceChildren(
+              h('div', { class: 'ge-label' }, `${mm}월 ${name}`,
+                h('small', {}, `${mm}월부터 매달 이 금액이에요${extraSpend ? ` · 기타 지출 ${won(extraSpend)}은 아래 목록` : ''}`)),
+              input, h('span', { class: 'unit' }, '원'), memoInput,
+              h('button', { type: 'submit', class: 'btn small primary' }, '저장'),
+              h('button', { type: 'button', class: 'btn small', onClick: () => { editor.hidden = true; } }, '닫기'));
+            editor.onsubmit = async event => {
+              event.preventDefault();
+              const amount = digits(input.value);
+              let ok = true;
+              if (amount !== fixedAmount(mk, name)) ok = await saveFixed(mk, name, amount);
+              const memo = memoInput.value.trim();
+              if (ok && memo !== (oldMemo ? oldMemo.memo || '' : '')) {
+                if (!memo) ok = await removeExpense(oldMemo);
+                else if (oldMemo) ok = await updateExpense(oldMemo, { memo });
+                else ok = await addExpense({ month: mk, kind: '메모', day: null, item: name, amount: 0, memo });
+              }
+              if (ok) { toast(`${mm}월 ${name} 저장했어요.`); drawPanel(); }
+            };
+            editor.hidden = false;
+            input.focus(); input.select();
+          }
+          const goTab = (mm, tab) => { dataState.month = mm; dataState.tab = tab; buildMonth(); refresh(); };
+
+          const heads = ['나가는 비용', ...ownFixed, '관리비', '광고비', '알바비', '기타'];
+          const grid = h('div', { class: 'gw-grid money', style: `grid-template-columns: 26px minmax(0, 1.25fr) repeat(${heads.length - 1}, minmax(0, 1fr))` });
+          grid.append(h('span', { class: 'gh' }, '월'), ...heads.map(c => h('span', { class: 'gh' }, c)));
+          const totals = heads.map(() => 0);
+          for (let mm = 1; mm <= 12; mm++) {
+            const c = calc(mm);
+            const mk = c.key;
+            const sel = mm === dataState.month ? ' sel' : '';
+            const live = mk <= thisYm;
+            const cell = (v, label, onClick, cls = '') => {
+              const memo = memoRow(mk, label);
+              return h('button', { type: 'button', class: `gc${sel}${cls}${memo ? ' has-memo' : ''}`, title: memo ? memo.memo : null,
+                'aria-label': `${mm}월 ${label} ${v ? won(v) : '비어 있음'}${memo ? ', 메모 있음' : ''}`, onClick }, v ? comma(v) : '');
+            };
+            const vals = [
+              c.hasCost ? c.out : 0,
+              ...ownFixed.map(n => fixedAmount(mk, n)),
+              c.tabs['관리비'], c.tabs['광고비'], c.tabs['알바비'],
+              fixedAmount(mk, '기타') + spend(mk)
+            ];
+            vals.forEach((v, i) => { if (live || i === 0 || i > ownFixed.length && i < heads.length - 1) totals[i] += v; });
+            grid.append(h('span', { class: `gm${sel}` }, String(mm)),
+              h('span', { class: `gt${sel}` }, vals[0] ? comma(vals[0]) : ''),
+              ...ownFixed.map((n, i) => cell(vals[1 + i], n, () => openEditor(mk, n), live ? '' : ' muted')),
+              cell(vals[ownFixed.length + 1], '관리비', () => goTab(mm, '관리비')),
+              cell(vals[ownFixed.length + 2], '광고비', () => goTab(mm, '광고비')),
+              cell(vals[ownFixed.length + 3], '알바비', () => goTab(mm, '알바비')),
+              cell(vals[ownFixed.length + 4], '기타', () => openEditor(mk, '기타'), live ? '' : ' muted'));
+          }
+          grid.append(h('span', { class: 'gm tot' }, '계'), ...totals.map(v => h('span', { class: 'gt tot' }, comma(v))));
+
+          const memos = expenses.filter(e => e.kind === '메모' && e.memo && [...ownFixed, '기타'].includes(e.item))
+            .sort((a, b) => (a.month + a.item < b.month + b.item ? -1 : 1));
+          return h('div', {}, editor, h('div', { class: 'gw-wrap' }, grid),
+            memos.length ? h('div', { class: 'gw-memos' }, memos.map(e => h('div', {}, h('b', {}, `${Number(e.month.slice(5))}월 ${e.item}`), e.memo))) : null,
+            h('div', { class: 'actions', style: 'margin-top:10px' },
+              h('button', { type: 'button', class: 'btn small', onClick: () => {
+                const name = (prompt('매달 나가는 항목 이름 (예: 보험료)') || '').trim();
+                if (!name) return;
+                if (heads.includes(name) || GWANRI_FIXED.includes(name)) { toast('이미 있는 항목이에요.'); return; }
+                dataState.moneyExtra = [...(dataState.moneyExtra || []), name];
+                drawPanel();
+              } }, '+ 항목 추가')),
+            h('p', { class: 'hint' }, '월세·기타 칸을 누르면 금액과 메모를 고칠 수 있어요. 고친 달부터 매달 그 금액이에요. 관리비·광고비·알바비 칸을 누르면 그 화면으로 가요.'),
+            h('h3', { style: 'margin-top:26px' }, `${m}월 기타 지출`), namedList('금액관리', true, '항목 (예: 소품 구입)'));
+        }
+
         drawPanel = () => {
           const tab = dataState.tab;
           if (!tab) { panel.hidden = true; panel.replaceChildren(); return; }
@@ -1118,9 +1211,7 @@
           if (tab === '관리비') panel.replaceChildren(gwanriGrid());
           if (tab === '알바비') panel.replaceChildren(albaList());
           if (tab === '광고비') panel.replaceChildren(namedList('광고비', false, '항목 (예: 네이버 광고)'));
-          if (tab === '금액관리') panel.replaceChildren(
-            h('h3', {}, '매달 고정 금액'), fixedList(),
-            h('h3', { style: 'margin-top:26px' }, '기타 지출'), namedList('금액관리', true, '항목 (예: 소품 구입)'));
+          if (tab === '금액관리') panel.replaceChildren(moneyGrid());
         };
         drawPanel();
 
