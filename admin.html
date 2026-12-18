@@ -177,6 +177,8 @@
     .field .help { font-size: 12px; color: #6b6b6b; }
     .warn { background: #fdf3e7; color: #7a4a12; border-radius: 10px; padding: 12px 14px; font-size: 14px; line-height: 1.6; }
     .seg.wide { display: grid; width: 100%; }
+    .seg button[data-ourplace][aria-pressed="true"] { background: #6e40f0; color: #fff; }
+    #n-discount[readonly] { background: #f3f1ed; color: #6b6b6b; }
     @media (max-width: 700px) { .form-grid { grid-template-columns: 1fr; } }
     .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #171717; color: #fff; padding: 12px 18px; border-radius: 10px; font-size: 14px; z-index: 10; }
     .loading { padding: 60px 0; text-align: center; color: #6b6b6b; }
@@ -909,6 +911,17 @@
           status = value;
           statusButtons.forEach(b => b.setAttribute('aria-pressed', String(b.classList.contains(`s-${value}`))));
         } }, label));
+      // 아워플레이스 예약: 사용료 10%를 할인으로 자동 계산
+      let ourplace = editing ? /\[아워플\]/.test(r.admin_memo || '') : false;
+      const sourceButtons = [[false, '직접 예약'], [true, '아워플레이스 (10% 할인)']].map(([value, label]) =>
+        h('button', { type: 'button', 'data-ourplace': String(value), 'aria-pressed': String(value === ourplace), onClick: () => {
+          ourplace = value;
+          sourceButtons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ourplace === String(value))));
+          discount.readOnly = ourplace;
+          if (!ourplace) discount.value = '0';
+          updateSummary();
+        } }, label));
+      discount.readOnly = ourplace;
       const summary = h('div', { class: 'bill' });
       const warning = h('div', { class: 'warn', role: 'status', hidden: true });
       const saveButton = h('button', { class: 'btn primary', type: 'submit', style: 'width:100%;height:52px;font-size:16px' }, editing ? '수정 저장' : '예약 추가하기');
@@ -920,20 +933,21 @@
         const keepPrice = editing && hours === (r.checkout - r.checkin) / 60 && Number(people.value) === r.people;
         const base = keepPrice ? r.base_amount : Math.round(70000 * hours);
         const extra = keepPrice ? r.extra_amount : Math.round(Math.max(0, Number(people.value || 0) - 4) * 5000 * hours);
-        const disc = Math.max(0, Math.min(Math.round(Number(discount.value) || 0), base + extra));
+        const disc = ourplace ? Math.round((base + extra) * 0.1) : Math.max(0, Math.min(Math.round(Number(discount.value) || 0), base + extra));
         const sub = base + extra - disc;
         const vat = receipt.value === 'none' ? 0 : Math.round(sub * 0.1);
         return { s, e, hours, base, extra, disc, sub, vat, total: sub + vat };
       }
       function updateSummary() {
         const a = amounts();
-        summary.replaceChildren(
+        if (ourplace) discount.value = String(a.disc);
+        summary.replaceChildren(...[
           h('div', { class: 'row' }, h('span', {}, `${a.hours}시간 (시간당 70,000원)`), h('span', {}, won(a.base))),
           a.extra ? h('div', { class: 'row' }, h('span', {}, `추가 인원 ${Number(people.value) - 4}명`), h('span', {}, won(a.extra))) : null,
-          a.disc ? h('div', { class: 'row' }, h('span', {}, '할인'), h('span', { style: 'color:#b4483c' }, `-${won(a.disc)}`)) : null,
+          a.disc ? h('div', { class: 'row' }, h('span', {}, ourplace ? '아워플레이스 할인 10%' : '할인'), h('span', { style: 'color:#b4483c' }, `-${won(a.disc)}`)) : null,
           a.vat ? h('div', { class: 'row' }, h('span', {}, '부가세 10%'), h('span', {}, won(a.vat))) : null,
           h('div', { class: 'final' }, h('span', {}, '최종 결제 금액'), h('span', {}, won(a.total)))
-        );
+        ].filter(Boolean));
       }
       async function checkOverlap() {
         const a = amounts();
@@ -975,13 +989,14 @@
           if (fields.people !== r.people) changes.push(`인원 ${r.people}→${fields.people}명`);
           if (fields.vehicles !== r.vehicles) changes.push(`차량 ${r.vehicles}→${fields.vehicles}대`);
           if (fields.total !== r.total) changes.push(`금액 ${won(r.total)}→${won(fields.total)}`);
-          const memoText = memo.value.trim();
+          let memoText = memo.value.trim().replace(/\s*\[아워플\]/g, '').trim();
+          if (ourplace) memoText = `[아워플] ${memoText}`.trim();
           fields.admin_memo = [memoText, changes.length ? `[수정 ${now.getMonth() + 1}/${now.getDate()}] ${changes.join(', ')}` : '']
             .filter(Boolean).join('\n') || null;
           if (purpose.value.trim() !== purposeText) { fields.purposes = purpose.value.trim() ? [purpose.value.trim()] : []; fields.purpose_etc = null; }
         } else {
           fields.purposes = purpose.value.trim() ? [purpose.value.trim()] : [];
-          fields.admin_memo = ['[직접 추가]', memo.value.trim()].filter(Boolean).join(' ');
+          fields.admin_memo = ['[직접 추가]', ourplace ? '[아워플]' : '', memo.value.trim()].filter(Boolean).join(' ');
         }
 
         saveButton.disabled = true;
@@ -998,6 +1013,7 @@
         location.hash = `#/r/${data.id}`;
       } },
         h('div', { class: 'form-grid' },
+          h('div', { class: 'field full' }, h('span', {}, '예약 경로'), h('div', { class: 'seg wide', role: 'group', 'aria-label': '예약 경로' }, sourceButtons)),
           h('label', { class: 'field full', for: 'n-date' }, '날짜', date),
           h('label', { class: 'field', for: 'n-start' }, '시작 시간', start),
           h('label', { class: 'field', for: 'n-end' }, '끝 시간', end),
