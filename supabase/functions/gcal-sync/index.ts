@@ -113,6 +113,58 @@ async function sync(token: string, calendar: string, r: Reservation) {
   else await deleteEvent(token, calendar, r.id);
 }
 
+// ---- 새 예약 문자 알림 (솔라피) ----------------------------------------------
+// 손님이 홈페이지로 예약했을 때만 사장님 휴대폰으로 문자를 보내요.
+// (관리자 페이지 '직접 추가'는 admin_memo 가 '[직접 추가]' 로 시작해서 제외돼요)
+// 필요한 Secrets: SOLAPI_API_KEY, SOLAPI_API_SECRET, SOLAPI_SENDER(등록한 발신번호), OWNER_PHONE(알림 받을 번호)
+// 없으면 문자 알림만 건너뛰어요.
+
+const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
+
+function hourLabel(minutes: number) {
+  const h = Math.floor(minutes / 60) % 24;
+  const m = minutes % 60;
+  const label = `${h < 12 ? '오전' : '오후'} ${h % 12 === 0 ? 12 : h % 12}시`;
+  return m ? `${label} ${m}분` : label;
+}
+
+function newBookingText(r: Reservation & { company?: string; people?: number }) {
+  const d = new Date(`${r.shoot_date}T00:00:00Z`);
+  const date = `${d.getUTCMonth() + 1}/${d.getUTCDate()}(${WEEK[d.getUTCDay()]})`;
+  return `[새 예약] ${date} ${hourLabel(r.checkin)}~${hourLabel(r.checkout)} · ${r.company ?? ''} · ${r.people ?? ''}명`;
+}
+
+async function hmacHex(secret: string, text: string) {
+  const key = await crypto.subtle.importKey(
+    'raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'],
+  );
+  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(text));
+  return [...new Uint8Array(sig)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function notifyOwner(r: Reservation & { company?: string; people?: number }) {
+  const apiKey = Deno.env.get('SOLAPI_API_KEY');
+  const apiSecret = Deno.env.get('SOLAPI_API_SECRET');
+  const from = Deno.env.get('SOLAPI_SENDER')?.replace(/\D/g, '');
+  const to = Deno.env.get('OWNER_PHONE')?.replace(/\D/g, '');
+  if (!apiKey || !apiSecret || !from || !to) return false;
+
+  const date = new Date().toISOString();
+  const salt = crypto.randomUUID().replace(/-/g, '');
+  const signature = await hmacHex(apiSecret, date + salt);
+  const res = await fetch('https://api.solapi.com/messages/v4/send', {
+    method: 'POST',
+    headers: {
+      Authorization: `HMAC-SHA256 apiKey=${apiKey}, date=${date}, salt=${salt}, signature=${signature}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ message: { to, from, text: newBookingText(r) } }),
+  });
+  if (!res.ok) throw new Error(`solapi: ${res.status} ${await res.text()}`);
+  await res.body?.cancel();
+  return true;
+}
+
 // ---- 이미 있는 예약 한 번에 옮기기 -------------------------------------------
 async function backfill(token: string, calendar: string) {
   const from = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
@@ -131,6 +183,11 @@ Deno.serve(async (req) => {
     const calendar = Deno.env.get('GOOGLE_CALENDAR_ID');
     if (!calendar) throw new Error('GOOGLE_CALENDAR_ID secret is missing');
     const payload = await req.json().catch(() => ({}));
+    if (payload.test_sms) {
+      // 문자 알림 시험: {"test_sms": true}
+      const sent = await notifyOwner({ id: 0, shoot_date: new Date().toISOString().slice(0, 10), checkin: 660, checkout: 900, status: 'new', company: '테스트', people: 4 });
+      return Response.json(sent ? { ok: true, sms: 'sent' } : { ok: false, error: 'SOLAPI_* / OWNER_PHONE secrets missing' });
+    }
     const token = await googleToken();
 
     if (payload.backfill) {
@@ -142,6 +199,11 @@ Deno.serve(async (req) => {
     if (payload.type === 'DELETE' && payload.old_record) {
       await deleteEvent(token, calendar, payload.old_record.id);
     } else if (payload.record) {
+      const fromCustomer = payload.type === 'INSERT' && !String(payload.record.admin_memo ?? '').trim();
+      if (fromCustomer) {
+        // 문자 알림이 실패해도 캘린더 동기화는 계속해요
+        await notifyOwner(payload.record).catch(error => console.error(error));
+      }
       await sync(token, calendar, payload.record);
     } else {
       return Response.json({ ok: false, error: 'no record' }, { status: 400 });
