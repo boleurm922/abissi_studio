@@ -259,8 +259,16 @@
     .gw-grid .sel { background: #f3effe; }
     .gw-grid .gm.sel { color: #6e40f0; }
     .gw-grid.money .gh:nth-child(2), .gw-grid.money .gt:not(.tot) { color: #171717; }
+    .gw-grid.alba { font-size: 12px; }
+    .gw-grid.alba > * { padding: 7px 2px; text-align: center; }
+    .gw-grid.alba .gc { min-height: 30px; font-size: 12px; color: #6b6b6b; }
+    .gw-grid.alba .gc.on { color: #5b2fe0; font-weight: 700; }
+    .gw-grid.alba .gx { background: #f3f1ed; }
+    .gw-grid.alba .gh { text-align: center; }
+    .gw-grid.alba .tot { border-bottom: 1px solid #d9d6cf; color: #d64545; }
     .gw-grid .tot { background: #f7f6f3; font-weight: 700; color: #171717; border-bottom: 0; }
     .grid-editor { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto; gap: 8px; align-items: center; margin-bottom: 12px; padding: 12px; border-radius: 12px; background: #fff; border: 1.5px solid #6e40f0; }
+    .grid-editor { position: sticky; top: 8px; z-index: 5; box-shadow: 0 6px 20px rgba(0, 0, 0, .12); }
     .grid-editor[hidden] { display: none; }
     .grid-editor .ge-memo { grid-column: 1 / -1; min-height: 60px; padding: 10px 12px; border: 1px solid #d9d6cf; border-radius: 10px; font: inherit; font-size: 14px; line-height: 1.5; resize: vertical; }
     .gw-grid .gc.has-memo { position: relative; }
@@ -280,6 +288,9 @@
       .gw-grid.money { font-size: 10.5px; }
       .gw-grid.money > * { padding: 9px 2px; }
       .gw-grid.money .gc { font-size: 10.5px; }
+      .gw-grid.alba, .gw-grid.alba .gc { font-size: 11px; }
+      .gw-grid.alba > * { padding: 7px 0; }
+      .gw-grid.alba .gh { font-size: 9.5px; letter-spacing: -.03em; }
       .gw-grid.money .gh { font-size: 10px; white-space: normal; word-break: keep-all; }
       .grid-editor { grid-template-columns: minmax(0, 1fr) auto; }
       .grid-editor .ge-label { grid-column: 1 / -1; flex-direction: row; align-items: baseline; gap: 8px; }
@@ -1116,7 +1127,64 @@
             h('p', { class: 'hint' }, '칸을 누르면 금액과 메모를 적거나 고칠 수 있어요. 보라색 점이 있는 칸은 메모가 있어요. 지우려면 비우고 저장하세요.'));
         }
 
-        // 금액관리: 1~12월 × (나가는 비용 · 월세 · 관리비 · 광고비 · 알바비 · 기타)
+        // 알바비: 날짜(1~31) × 1~12월 표, 숫자는 만원 (엑셀과 같은 모양)
+        function albaGrid() {
+          const yearRows = expenses.filter(e => costTab(e) === '알바비');
+          const dayRows = (mm, d) => yearRows.filter(e => e.day === `${ym(y, mm)}-${pad(d)}`);
+          const shown = list => list.map(e => e.item || String(e.amount / 10000)).join('+');
+
+          const editor = h('form', { class: 'grid-editor', hidden: true });
+          function openEditor(mm, d) {
+            const day = `${ym(y, mm)}-${pad(d)}`;
+            const hits = dayRows(mm, d);
+            const input = h('input', { type: 'text', class: 'amt-in', placeholder: '2', value: shown(hits) || null, 'aria-label': `${mm}월 ${d}일 알바비(만원)` });
+            const preview = h('small', {});
+            const update = () => { const a = albaAmount(input.value); preview.textContent = a ? `= ${won(a)}` : '2 = 2만원, 2+3 도 돼요'; };
+            input.addEventListener('input', update); update();
+            editor.replaceChildren(
+              h('div', { class: 'ge-label' }, `${mm}월 ${d}일 알바비`, preview),
+              input, h('span', { class: 'unit' }, '만원'),
+              h('button', { type: 'submit', class: 'btn small primary' }, '저장'),
+              h('button', { type: 'button', class: 'btn small', onClick: () => { editor.hidden = true; } }, '닫기'));
+            editor.onsubmit = async event => {
+              event.preventDefault();
+              const text = input.value.replace(/\s/g, '');
+              const amount = albaAmount(text);
+              let ok = true;
+              if (!amount) { for (const e of hits) ok = (await removeExpense(e)) && ok; }
+              else if (hits.length) {
+                ok = await updateExpense(hits[0], { kind: '알바', item: text, amount });
+                for (const e of hits.slice(1)) ok = (await removeExpense(e)) && ok;
+              } else ok = await addExpense({ month: ym(y, mm), kind: '알바', day, item: text, amount });
+              if (ok) { toast(amount ? `${mm}/${d} 알바비 ${won(amount)} 저장했어요.` : `${mm}/${d} 알바비를 지웠어요.`); drawPanel(); }
+            };
+            editor.hidden = false;
+            input.focus(); input.select();
+          }
+
+          const man = n => (n ? `${Math.round(n / 1000) / 10}` : '');
+          const grid = h('div', { class: 'gw-grid alba', style: 'grid-template-columns: 24px repeat(12, minmax(0, 1fr))' });
+          const colSel = mm => (mm === dataState.month ? ' sel' : '');
+          grid.append(h('span', { class: 'gh' }, '일'), ...Array.from({ length: 12 }, (_, i) => h('span', { class: `gh${colSel(i + 1)}` }, `${i + 1}월`)));
+          grid.append(h('span', { class: 'gm tot' }, '계'), ...Array.from({ length: 12 }, (_, i) => {
+            const sum = yearRows.filter(e => e.month === ym(y, i + 1)).reduce((s, e) => s + e.amount, 0);
+            return h('span', { class: `gt tot${colSel(i + 1)}` }, man(sum));
+          }));
+          for (let d = 1; d <= 31; d++) {
+            grid.append(h('span', { class: 'gm' }, String(d)));
+            for (let mm = 1; mm <= 12; mm++) {
+              if (d > new Date(y, mm, 0).getDate()) { grid.append(h('span', { class: `gx${colSel(mm)}` })); continue; }
+              const hits = dayRows(mm, d);
+              grid.append(h('button', { type: 'button', class: `gc${colSel(mm)}${hits.length ? ' on' : ''}`,
+                'aria-label': `${mm}월 ${d}일 알바비 ${hits.length ? shown(hits) + '만원' : '비어 있음'}`,
+                onClick: () => openEditor(mm, d) }, shown(hits)));
+            }
+          }
+          return h('div', {}, editor, h('div', { class: 'gw-wrap' }, grid),
+            h('p', { class: 'hint' }, '숫자는 만원이에요 (2 = 2만원). 칸을 누르면 적거나 고칠 수 있어요. 지우려면 비우고 저장하세요. 맨 위 줄은 그 달 합계(만원)예요.'));
+        }
+
+        // 금액관리: 1~12월 ×(나가는 비용 · 월세 · 관리비 · 광고비 · 알바비 · 기타)
         // 월세·기타처럼 매달 같은 금액은 칸을 눌러 고치고, 관리비·광고비·알바비는 누르면 그 버튼으로 가요
         function moneyGrid() {
           const fixedNames = [...new Set(fixedRows.map(f => f.name))].filter(n => !GWANRI_FIXED.includes(n));
@@ -1209,7 +1277,7 @@
           if (!tab) { panel.hidden = true; panel.replaceChildren(); return; }
           panel.hidden = false;
           if (tab === '관리비') panel.replaceChildren(gwanriGrid());
-          if (tab === '알바비') panel.replaceChildren(albaList());
+          if (tab === '알바비') panel.replaceChildren(albaGrid());
           if (tab === '광고비') panel.replaceChildren(namedList('광고비', false, '항목 (예: 네이버 광고)'));
           if (tab === '금액관리') panel.replaceChildren(moneyGrid());
         };
