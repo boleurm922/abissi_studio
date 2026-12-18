@@ -89,6 +89,9 @@
     .st-new { background: #fff; color: #242424; border: 1px dashed #8a8a8a; }
     .st-pending { background: #6b6b6b; color: #fff; border: 1px solid #6b6b6b; }
     .st-confirmed { background: #2563eb; color: #fff; border: 1px solid #2563eb; }
+    .st-fake { background: #fff; color: #8a8a8a; border: 1px dotted #b5b2ab; }
+    .dot.st-fake { background: #d9d6cf; border: 0; }
+    .chip.fake { background: #f0eeea; color: #8a8a8a; box-shadow: inset 0 0 0 1px #d9d6cf; }
     .st-past { background: #efeeeb; color: #5c5c5c; border: 1px solid #efeeeb; }
     .dot.st-new { background: #8a8a8a; border: 0; }
     .dot.st-pending { background: #6b6b6b; border: 0; }
@@ -181,7 +184,10 @@
     .field .help { font-size: 12px; color: #6b6b6b; }
     .warn { background: #fdf3e7; color: #7a4a12; border-radius: 10px; padding: 12px 14px; font-size: 14px; line-height: 1.6; }
     .seg.wide { display: grid; width: 100%; }
-    .seg button[data-ourplace][aria-pressed="true"] { background: #6e40f0; color: #fff; }
+    .seg.source { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .seg.source button { height: auto; min-height: 44px; padding: 6px 4px; white-space: pre-line; line-height: 1.3; font-size: 13px; }
+    .seg button[data-source][aria-pressed="true"] { background: #6e40f0; color: #fff; }
+    .seg button[data-source="fake"][aria-pressed="true"] { background: #6b6b6b; }
     #n-discount[readonly] { background: #f3f1ed; color: #6b6b6b; }
     @media (max-width: 700px) { .form-grid { grid-template-columns: 1fr; } }
     .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #171717; color: #fff; padding: 12px 18px; border-radius: 10px; font-size: 14px; z-index: 10; }
@@ -439,16 +445,19 @@
     }
     function shortTime(min) { return `${pad(Math.floor(min / 60))}:${pad(min % 60)}`; }
     function hoursOf(r) { return (r.checkout - r.checkin) / 60; }
+    // 가짜 예약: 손님에게 바빠 보이게 시간만 막아 둔 것 (금액·통계에서 빼요)
+    function isFake(r) { return /\[가짜\]/.test(r.admin_memo || ''); }
     function dateLabel(key) { const d = parseKey(key); return `${d.getMonth() + 1}월 ${d.getDate()}일 (${WEEKDAYS[d.getDay()]})`; }
     function isPast(r) { return r.shoot_date < todayKey; }
     function phaseOf(r) {
       if (r.status === 'cancelled') return { label: '취소', cls: 'red' };
+      if (isFake(r)) return { label: '가짜', cls: 'fake' };
       if (r.status === 'done' || isPast(r)) return { label: '완료', cls: 'gray' };
       if (r.status === 'pending') return { label: '입금 대기', cls: 'pending' };
       if (r.status === 'confirmed') return { label: '예약 확정', cls: 'blue' };
       return { label: '새 신청', cls: 'new' };
     }
-    function styleOf(r) { return isPast(r) || r.status === 'done' ? 'st-past' : `st-${r.status}`; }
+    function styleOf(r) { return isFake(r) ? 'st-fake' : isPast(r) || r.status === 'done' ? 'st-past' : `st-${r.status}`; }
     function toast(text) {
       const el = h('div', { class: 'toast', role: 'status' }, text);
       document.body.append(el);
@@ -720,9 +729,9 @@
           return h('button', { type: 'button', 'aria-pressed': String(listState.stage === s), onClick: () => { listState.stage = s; draw(); } }, `${s} ${n}`);
         }));
         const rows = filtered();
-        const live = rows.filter(r => r.status !== 'cancelled');
+        const live = rows.filter(r => r.status !== 'cancelled' && !isFake(r));
         sum.replaceChildren(
-          h('span', {}, '예약 ', h('b', {}, `${rows.length}건`)),
+          h('span', {}, '예약 ', h('b', {}, `${rows.filter(r => !isFake(r)).length}건`)),
           h('span', {}, '합계 ', h('b', {}, won(live.reduce((s, r) => s + (r.total || 0), 0))), ' (취소 제외)'),
           h('span', {}, '이용 ', h('b', {}, `${live.reduce((s, r) => s + hoursOf(r), 0)}시간`)));
         table.replaceChildren(
@@ -1535,17 +1544,23 @@
           status = value;
           statusButtons.forEach(b => b.setAttribute('aria-pressed', String(b.classList.contains(`s-${value}`))));
         } }, label));
-      // 아워플레이스 예약: 사용료 10%를 할인으로 자동 계산
-      let ourplace = editing ? /\[아워플\]/.test(r.admin_memo || '') : false;
-      const sourceButtons = [[false, '직접 예약'], [true, '아워플레이스 (10% 할인)']].map(([value, label]) =>
-        h('button', { type: 'button', 'data-ourplace': String(value), 'aria-pressed': String(value === ourplace), onClick: () => {
-          ourplace = value;
-          sourceButtons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ourplace === String(value))));
-          discount.readOnly = ourplace;
+      // 예약 경로: 직접 / 아워플레이스(사용료 10% 할인 자동) / 가짜(시간만 막고 금액은 0원)
+      let source = editing ? (/\[가짜\]/.test(r.admin_memo || '') ? 'fake' : /\[아워플\]/.test(r.admin_memo || '') ? 'ourplace' : 'direct') : 'direct';
+      let ourplace = source === 'ourplace';
+      let fake = source === 'fake';
+      const sourceButtons = [['direct', '직접 예약'], ['ourplace', '아워플\n(10% 할인)'], ['fake', '가짜\n(금액 제외)']].map(([value, label]) =>
+        h('button', { type: 'button', 'data-source': value, 'aria-pressed': String(value === source), onClick: () => {
+          source = value; ourplace = value === 'ourplace'; fake = value === 'fake';
+          sourceButtons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.source === value)));
+          discount.readOnly = ourplace || fake;
+          company.required = !fake;
+          company.placeholder = fake ? '비워 두면 「가짜」로 저장돼요' : '업체명(담당자)';
           if (!ourplace) discount.value = '0';
+          if (fake) { status = 'confirmed'; statusButtons.forEach(b => b.setAttribute('aria-pressed', String(b.classList.contains('s-confirmed')))); }
           updateSummary();
         } }, label));
-      discount.readOnly = ourplace;
+      discount.readOnly = ourplace || fake;
+      company.required = !fake;
       const summary = h('div', { class: 'bill' });
       const warning = h('div', { class: 'warn', role: 'status', hidden: true });
       const saveButton = h('button', { class: 'btn primary', type: 'submit', style: 'width:100%;height:52px;font-size:16px' }, editing ? '수정 저장' : '예약 추가하기');
@@ -1557,6 +1572,7 @@
         const keepPrice = editing && hours === (r.checkout - r.checkin) / 60 && Number(people.value) === r.people;
         const base = keepPrice ? r.base_amount : Math.round(70000 * hours);
         const extra = keepPrice ? r.extra_amount : Math.round(Math.max(0, Number(people.value || 0) - 4) * 5000 * hours);
+        if (fake) return { s, e, hours, base: 0, extra: 0, disc: 0, sub: 0, vat: 0, total: 0 };
         const disc = ourplace ? Math.round((base + extra) * 0.1) : Math.max(0, Math.min(Math.round(Number(discount.value) || 0), base + extra));
         const sub = base + extra - disc;
         const vat = receipt.value === 'none' ? 0 : Math.round(sub * 0.1);
@@ -1565,6 +1581,7 @@
       function updateSummary() {
         const a = amounts();
         if (ourplace) discount.value = String(a.disc);
+        if (fake) { summary.replaceChildren(h('div', { class: 'final' }, h('span', {}, '가짜 예약 · 시간만 막아요'), h('span', {}, '0원')), h('p', { class: 'hint', style: 'margin:0' }, '매출·데이터 금액에는 들어가지 않아요. 손님 예약 화면에는 예약중으로 보여요.')); return; }
         summary.replaceChildren(...[
           h('div', { class: 'row' }, h('span', {}, `${a.hours}시간 (시간당 70,000원)`), h('span', {}, won(a.base))),
           a.extra ? h('div', { class: 'row' }, h('span', {}, `추가 인원 ${Number(people.value) - 4}명`), h('span', {}, won(a.extra))) : null,
@@ -1593,6 +1610,7 @@
         event.preventDefault();
         const a = amounts();
         if (a.e <= a.s) { toast('끝 시간이 시작 시간보다 늦어야 해요.'); end.focus(); return; }
+        if (fake && !company.value.trim()) company.value = '가짜';
         if (!company.value.trim()) { toast('업체명을 입력해주세요.'); company.focus(); return; }
         const clashes = await checkOverlap();
         if (clashes.length && !confirm(`같은 시간에 다른 예약이 있어요. 그래도 ${editing ? '저장' : '추가'}할까요?`)) return;
@@ -1613,14 +1631,15 @@
           if (fields.people !== r.people) changes.push(`인원 ${r.people}→${fields.people}명`);
           if (fields.vehicles !== r.vehicles) changes.push(`차량 ${r.vehicles}→${fields.vehicles}대`);
           if (fields.total !== r.total) changes.push(`금액 ${won(r.total)}→${won(fields.total)}`);
-          let memoText = memo.value.trim().replace(/\s*\[아워플\]/g, '').trim();
+          let memoText = memo.value.trim().replace(/\s*\[(아워플|가짜)\]/g, '').trim();
           if (ourplace) memoText = `[아워플] ${memoText}`.trim();
+          if (fake) memoText = `[가짜] ${memoText}`.trim();
           fields.admin_memo = [memoText, changes.length ? `[수정 ${now.getMonth() + 1}/${now.getDate()}] ${changes.join(', ')}` : '']
             .filter(Boolean).join('\n') || null;
           if (purpose.value.trim() !== purposeText) { fields.purposes = purpose.value.trim() ? [purpose.value.trim()] : []; fields.purpose_etc = null; }
         } else {
           fields.purposes = purpose.value.trim() ? [purpose.value.trim()] : [];
-          fields.admin_memo = ['[직접 추가]', ourplace ? '[아워플]' : '', memo.value.trim()].filter(Boolean).join(' ');
+          fields.admin_memo = ['[직접 추가]', ourplace ? '[아워플]' : '', fake ? '[가짜]' : '', memo.value.trim()].filter(Boolean).join(' ');
         }
 
         saveButton.disabled = true;
@@ -1637,7 +1656,7 @@
         location.hash = `#/r/${data.id}`;
       } },
         h('div', { class: 'form-grid' },
-          h('div', { class: 'field full' }, h('span', {}, '예약 경로'), h('div', { class: 'seg wide', role: 'group', 'aria-label': '예약 경로' }, sourceButtons)),
+          h('div', { class: 'field full' }, h('span', {}, '예약 경로'), h('div', { class: 'seg wide source', role: 'group', 'aria-label': '예약 경로' }, sourceButtons)),
           h('label', { class: 'field full', for: 'n-date' }, '날짜', date),
           h('label', { class: 'field', for: 'n-start' }, '시작 시간', start),
           h('label', { class: 'field', for: 'n-end' }, '끝 시간', end),
