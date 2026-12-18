@@ -203,13 +203,17 @@
     .rrow.item.pressing { background: #fbe9e7; }
     .rrow > :nth-child(6) { justify-self: end; }
     .rhead { padding: 10px 8px; color: #8a8a8a; font-size: 12px; font-weight: 600; }
+    .sort-head { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 2px; color: inherit; white-space: nowrap; -webkit-tap-highlight-color: transparent; }
+    .sort-head .arrow { font-size: 9px; color: #c4c2bd; }
+    .sort-head.active { color: #6e40f0; }
+    .sort-head.active .arrow { color: #6e40f0; }
     .rrow .sub { display: block; margin-top: 3px; color: #8a8a8a; font-size: 12.5px; }
     .rrow .main { font-weight: 600; }
     .rrow .hrs { color: #8a8a8a; font-weight: 500; font-size: 12.5px; }
     .rrow .nowrap { white-space: nowrap; }
     @media (max-width: 700px) {
       /* 휴대폰도 표처럼 한 줄에 나열 (옆으로 밀지 않아도 다 보이게) */
-      .rrow { grid-template-columns: 30px 34px 106px minmax(0, 1fr) 46px; gap: 5px; padding: 10px 0; font-size: 12.5px; }
+      .rrow { grid-template-columns: 30px 42px 106px minmax(0, 1fr) 46px; gap: 5px; padding: 10px 0; font-size: 12.5px; }
       .rhead { padding: 8px 2px; font-size: 11.5px; }
       .rrow > :nth-child(6) { display: none; }
       .rrow .sub { font-size: 11.5px; }
@@ -518,11 +522,7 @@
     }
 
     // ---------- 예약 목록(데이터) ----------
-    const listState = { stage: '전체', month: 'all', q: '', sort: 'applied-desc' };
-    const SORTS = [
-      ['applied-desc', '신청일 최신순'], ['applied-asc', '신청일 과거순'],
-      ['shoot-desc', '대관일 최신순'], ['shoot-asc', '대관일 과거순']];
-    const STAGES = ['전체', '새 신청', '입금 대기', '예약 확정', '완료', '취소'];
+    const listState = { stage: '전체', month: 'all', q: '', sort: 'applied-desc' };    const STAGES = ['전체', '새 신청', '입금 대기', '예약 확정', '완료', '취소'];
 
     function shortDate(key) {
       const d = parseKey(key);
@@ -552,9 +552,16 @@
         h('option', { value: 'all' }, '대관일 전체'),
         months.map(m => h('option', { value: m, selected: m === listState.month }, `${m.slice(0, 4)}년 ${Number(m.slice(5))}월`)));
       const search = h('input', { type: 'search', placeholder: '업체명·연락처 검색', value: listState.q || null });
-      const sortSel = h('select', { 'aria-label': '정렬' },
-        SORTS.map(([v, label]) => h('option', { value: v, selected: v === listState.sort }, label)));
-      sortSel.addEventListener('change', () => { listState.sort = sortSel.value; draw(); });
+      // 신청일·대관일 제목을 누르면 그 순서로, 한 번 더 누르면 반대로
+      function sortHead(field, label) {
+        const [cur, dir] = listState.sort.split('-');
+        const active = cur === field;
+        return h('button', {
+          type: 'button', class: active ? 'sort-head active' : 'sort-head',
+          'aria-label': `${label}순 정렬 (${active && dir === 'asc' ? '과거순' : '최신순'})`,
+          onClick: () => { listState.sort = `${field}-${active && dir === 'desc' ? 'asc' : 'desc'}`; draw(); }
+        }, label, active ? h('span', { class: 'arrow' }, dir === 'desc' ? '▼' : '▲') : null);
+      }
       const tabs = h('div', { class: 'status-tabs', role: 'group', 'aria-label': '예약 단계' });
       const sum = h('div', { class: 'list-sum' });
       const table = h('div', { class: 'rtable' });
@@ -591,8 +598,8 @@
           h('span', {}, '합계 ', h('b', {}, won(live.reduce((s, r) => s + (r.total || 0), 0))), ' (취소 제외)'),
           h('span', {}, '이용 ', h('b', {}, `${live.reduce((s, r) => s + hoursOf(r), 0)}시간`)));
         table.replaceChildren(
-          h('div', { class: 'rrow rhead', 'aria-hidden': 'true' },
-            h('span', {}, '단계'), h('span', {}, '신청일'), h('span', {}, '대관일'), h('span', {}, '업체'), h('span', {}, '인원'), h('span', {})),
+          h('div', { class: 'rrow rhead' },
+            h('span', {}, '단계'), h('span', {}, sortHead('applied', '신청일')), h('span', {}, sortHead('shoot', '대관일')), h('span', {}, '업체'), h('span', {}, '인원'), h('span', {})),
           ...(rows.length ? rows.map(r => {
             const phase = phaseOf(r);
             const applied = appliedInfo(r);
@@ -657,7 +664,7 @@
           h('a', { href: '#/', class: 'back', 'aria-label': '달력으로 돌아가기', html: ICON.back }),
           h('h1', {}, '예약 목록')
         ),
-        h('div', { class: 'list-tools' }, monthSel, sortSel, search,
+        h('div', { class: 'list-tools' }, monthSel, search,
           h('button', { type: 'button', class: 'btn small', onClick: downloadCsv }, '엑셀 다운로드')),
         tabs, sum, table
       ));
