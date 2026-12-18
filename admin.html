@@ -261,6 +261,11 @@
     .gw-grid .tot { background: #f7f6f3; font-weight: 700; color: #171717; border-bottom: 0; }
     .grid-editor { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto; gap: 8px; align-items: center; margin-bottom: 12px; padding: 12px; border-radius: 12px; background: #fff; border: 1.5px solid #6e40f0; }
     .grid-editor[hidden] { display: none; }
+    .grid-editor .ge-memo { grid-column: 1 / -1; min-height: 60px; padding: 10px 12px; border: 1px solid #d9d6cf; border-radius: 10px; font: inherit; font-size: 14px; line-height: 1.5; resize: vertical; }
+    .gw-grid .gc.has-memo { position: relative; }
+    .gw-grid .gc.has-memo::after { content: ''; position: absolute; top: 4px; right: 3px; width: 5px; height: 5px; border-radius: 50%; background: #6e40f0; }
+    .gw-memos { margin-top: 14px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #555; }
+    .gw-memos b { color: #6e40f0; margin-right: 6px; }
     .grid-editor .ge-label { font-weight: 700; font-size: 15px; display: flex; flex-direction: column; }
     .grid-editor .ge-label small { font-size: 11px; font-weight: 500; color: #6e40f0; }
     .grid-editor input { height: 44px; min-width: 0; width: 100%; padding: 0 12px; border: 1px solid #d9d6cf; border-radius: 10px; font-size: 16px; text-align: right; font-weight: 600; }
@@ -274,7 +279,7 @@
       .grid-editor { grid-template-columns: minmax(0, 1fr) auto; }
       .grid-editor .ge-label { grid-column: 1 / -1; flex-direction: row; align-items: baseline; gap: 8px; }
       .grid-editor input { grid-column: 1 / 2; }
-      .grid-editor .btn { grid-row: 3; }
+      .grid-editor .btn { grid-row: 4; }
       .grid-editor .btn.primary { grid-column: 1 / 2; }
     }    /* 예약 목록(데이터) */
     .list-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 18px 0 12px; }
@@ -797,6 +802,7 @@
     }
     // 저장된 줄이 어느 버튼에 속하는지 (예전에 전기·수도·가스로 저장한 줄은 관리비)
     function costTab(e) {
+      if (e.kind === '메모') return null;              // 관리비 표 칸 메모 (금액 아님)
       if (['관리비', '전기', '수도', '가스'].includes(e.kind)) return '관리비';
       if (e.kind === '알바') return '알바비';
       if (e.kind === '광고비') return '광고비';
@@ -811,7 +817,7 @@
       const y = dataState.year;
       const [resv, exp, fix] = await Promise.all([
         sb.from('reservations').select('shoot_date, total, status').gte('shoot_date', `${y}-01-01`).lte('shoot_date', `${y}-12-31`),
-        sb.from('expenses').select('id, month, kind, day, item, amount, created_at').like('month', `${y}-%`),
+        sb.from('expenses').select('*').like('month', `${y}-%`),
         sb.from('fixed_costs').select('name, from_month, amount')
       ]);
       if (location.hash !== '#/data') return;
@@ -1030,15 +1036,18 @@
             ? ((fixedFor(mk).find(([n]) => n === name) || [, 0])[1])
             : yearRows.filter(e => e.month === mk && nameOf(e) === name).reduce((s, e) => s + e.amount, 0));
           const counts = (mk, name) => !GWANRI_FIXED.includes(name) || mk <= thisYm;
+          const memoRow = (mk, name) => expenses.find(e => e.kind === '메모' && e.month === mk && e.item === name);
 
           const editor = h('form', { class: 'grid-editor', hidden: true });
           function openEditor(mk, name) {
             const mm = Number(mk.slice(5));
             const isFixed = GWANRI_FIXED.includes(name);
             const input = h('input', { type: 'text', inputmode: 'numeric', class: 'amt-in', placeholder: '0', value: comma(cellValue(mk, name)) || null, 'aria-label': `${mm}월 ${name}` });
+            const oldMemo = memoRow(mk, name);
+            const memoInput = h('textarea', { class: 'ge-memo', rows: '2', maxlength: '300', placeholder: '메모 (예: 11월분, 12/5 카드 결제)', 'aria-label': `${mm}월 ${name} 메모` }, oldMemo ? oldMemo.memo || '' : '');
             editor.replaceChildren(
               h('div', { class: 'ge-label' }, `${mm}월 ${name}`, isFixed ? h('small', {}, `${mm}월부터 매달 이 금액이에요`) : null),
-              input, h('span', { class: 'unit' }, '원'),
+              input, h('span', { class: 'unit' }, '원'), memoInput,
               h('button', { type: 'submit', class: 'btn small primary' }, '저장'),
               h('button', { type: 'button', class: 'btn small', onClick: () => { editor.hidden = true; } }, '닫기'));
             editor.onsubmit = async event => {
@@ -1053,6 +1062,12 @@
                   ok = await updateExpense(hits[0], { kind: '관리비', item: name, amount });
                   for (const e of hits.slice(1)) ok = (await removeExpense(e)) && ok;
                 } else ok = await addExpense({ month: mk, kind: '관리비', day: null, item: name, amount });
+              }
+              const memo = memoInput.value.trim();
+              if (ok && memo !== (oldMemo ? oldMemo.memo || '' : '')) {
+                if (!memo) ok = await removeExpense(oldMemo);
+                else if (oldMemo) ok = await updateExpense(oldMemo, { memo });
+                else ok = await addExpense({ month: mk, kind: '메모', day: null, item: name, amount: 0, memo });
               }
               if (ok) { toast(`${mm}월 ${name} 저장했어요.`); drawPanel(); }
             };
@@ -1073,14 +1088,18 @@
               const v = cellValue(mk, c);
               const live = counts(mk, c);
               if (live) { rowSum += v; colTotals[i] += v; }
-              grid.append(h('button', { type: 'button', class: `gc${sel}${live ? '' : ' muted'}`, 'aria-label': `${mm}월 ${c} ${v ? won(v) : '비어 있음'}`, onClick: () => openEditor(mk, c) }, v ? comma(v) : ''));
+              const memo = memoRow(mk, c);
+              grid.append(h('button', { type: 'button', class: `gc${sel}${live ? '' : ' muted'}${memo ? ' has-memo' : ''}`, title: memo ? memo.memo : null, 'aria-label': `${mm}월 ${c} ${v ? won(v) : '비어 있음'}${memo ? ', 메모 있음' : ''}`, onClick: () => openEditor(mk, c) }, v ? comma(v) : ''));
             });
             grand += rowSum;
             grid.append(h('span', { class: `gt${sel}` }, rowSum ? comma(rowSum) : ''));
           }
           grid.append(h('span', { class: 'gm tot' }, '계'), ...colTotals.map(v => h('span', { class: 'gt tot' }, comma(v))), h('span', { class: 'gt tot' }, comma(grand)));
 
-          return h('div', {}, editor, h('div', { class: 'gw-wrap' }, grid),
+          const memos = expenses.filter(e => e.kind === '메모' && e.memo && cols.includes(e.item))
+            .sort((a, b) => (a.month + a.item < b.month + b.item ? -1 : 1));
+          const memoList = memos.length ? h('div', { class: 'gw-memos' }, memos.map(e => h('div', {}, h('b', {}, `${Number(e.month.slice(5))}월 ${e.item}`), e.memo))) : null;
+          return h('div', {}, editor, h('div', { class: 'gw-wrap' }, grid), memoList,
             h('div', { class: 'actions', style: 'margin-top:10px' },
               h('button', { type: 'button', class: 'btn small', onClick: () => {
                 const name = (prompt('추가할 항목 이름 (예: 정수기)') || '').trim();
@@ -1089,7 +1108,7 @@
                 dataState.gwanriExtra = [...(dataState.gwanriExtra || []), name];
                 drawPanel();
               } }, '+ 항목 추가')),
-            h('p', { class: 'hint' }, '칸을 누르면 금액을 적거나 고칠 수 있어요. 지우려면 금액을 비우고 저장하세요.'));
+            h('p', { class: 'hint' }, '칸을 누르면 금액과 메모를 적거나 고칠 수 있어요. 보라색 점이 있는 칸은 메모가 있어요. 지우려면 비우고 저장하세요.'));
         }
 
         drawPanel = () => {

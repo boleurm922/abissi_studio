@@ -40,3 +40,6 @@ revoke all on public.fixed_costs from anon;
 grant select, insert, update, delete on public.expenses to authenticated;
 grant select, insert, update, delete on public.fixed_costs to authenticated;
 grant usage, select on sequence public.expenses_id_seq to authenticated;
+
+-- 메모 (예: 11월분 전기세 12/5 카드 결제)
+alter table public.expenses add column if not exists memo text;
