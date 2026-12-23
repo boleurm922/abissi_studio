@@ -1688,14 +1688,47 @@
     }
 
     // ---------- 안내문 ----------
+    // 현관문 비밀번호: 공개 코드에 적지 않고 Supabase(관리자만 읽기)에서 가져와요
+    let DOOR_CODE;
+    async function loadDoorCode() {
+      const { data } = await sb.from('admin_settings').select('value').eq('key', 'door_code').maybeSingle();
+      DOOR_CODE = (data && data.value) || null;
+    }
     // 24시간 표기 (540 → 09:00)
     function hhmm(min) { return `${pad(Math.floor(min / 60))}:${pad(min % 60)}`; }
     function templatesFor(r) {
       const when = `${dateLabel(r.shoot_date).replace(' (', '(')} ${fmtTime(r.checkin)} ~ ${fmtTime(r.checkout)} (${hoursOf(r)}시간)`;
-      const amount = `${won(r.total)}${r.vat > 0 ? ' (부가세 포함)' : ''}`;
+      const hours = hoursOf(r);
+      const timeLine = `${shortDate(r.shoot_date)} ${hhmm(r.checkin)}-${hhmm(r.checkout)}시 (${hours}시간)`;
+      const base = r.base_amount ?? Math.round(70000 * hours);
+      const extra = r.extra_amount ?? 0;
+      const disc = r.discount || 0;
+      const comma = n => Number(n || 0).toLocaleString('ko-KR');
+      const manwon = n => (n % 10000 === 0 ? `${n / 10000}만원` : `${comma(n)}원`);
+      const door = DOOR_CODE || '(현관 비밀번호)';
       return [
-        { id: 'receive', label: '예약/입금안내', text:
-          `[예약/입금안내]\n안녕하세요, 아비시 스튜디오입니다.\n예약해주셔서 감사드립니다!\n\n· 업체명: ${r.company}\n· 날짜: ${when}\n· 인원: ${r.people}명\n· 차량: ${r.vehicles}대\n· 금액: ${amount}\n\n아래 계좌로 입금해 주시면 예약이 확정돼요.\n[${ACCOUNT}]` },
+        { id: 'receive', label: '금액 안내', text: [
+          '[아비시 스튜디오]',
+          '금액안내문자',
+          '',
+          `업체명 : ${r.company}`,
+          timeLine,
+          `${hours}시간 ${r.people}명`,
+          '일정 금액 안내드리겠습니다.',
+          '',
+          `${hours}시간=${manwon(base)}`,
+          ...(extra ? [`${r.people - 4}명 추가=${comma(extra)}원`] : []),
+          `총액 ${comma(base + extra)}원`,
+          '*시간당7만원(4인기준)',
+          '*인원1명 추가 시간당5천원',
+          '',
+          `=${disc ? '최종 할인 적용금액' : '최종 금액'} ${manwon(base + extra - disc)}(부가세미포함)`,
+          '',
+          '기업은행(박보름) / ',
+          '053-077169-02-013로 예약금 전액 입금시 예약확정문자 발송되며 스케쥴표에서 일정확인 가능합니다.',
+          '',
+          '(세금계산서 /현금영수증 발행하시거나 카드결제의 경우 부가세 10% 추가 후 입금해주시면 되세요)'
+        ].join('\n') },
         { id: 'confirm', label: '예약 확정', text: [
           '[예약확정안내]',
           '아비시 스튜디오',
@@ -1722,10 +1755,87 @@
           '',
           '감사합니다.'
         ].join('\n') },
-        { id: 'remind', label: '촬영 전날 리마인드', text:
-          `[촬영안내]\n안녕하세요, 아비시 스튜디오입니다.\n내일 촬영 일정 다시 안내드려요.\n\n· 날짜: ${when}\n· 주소: ${ADDRESS}\n· 주차: 최대 3대\n\n예약 시간에 맞춰 입실해 주세요. 내일 뵐게요!` },
-        { id: 'map', label: '오시는 길 · 주차', text:
-          `[오시는길]\n아비시 스튜디오 오시는 길 안내예요.\n\n· 주소: ${ADDRESS}\n· 주차: 최대 3대 가능 (주변 주차장이 없어 초과 시 주차가 어려워요)` },
+        { id: 'map', label: '오시는 길 · 주차', text: [
+          '[아비시 스튜디오] ',
+          '주소안내    ',
+          '',
+          '은평구 증산동 202-3    ',
+          '',
+          '현관문 비밀번호  ',
+          `${door}   `,
+          '',
+          '‼️입장은 15분 전부터 가능합니다'
+        ].join('\n') },
+        { id: 'visit', label: '사전답사 안내', text: [
+          '[아비시 스튜디오] ',
+          '사전답사 안내    ',
+          '',
+          '은평구 증산동 202-3    ',
+          '',
+          '현관문 비밀번호  ',
+          `${door}   `,
+          '',
+          '‼️사전답사는 30분간 이용 가능합니다',
+          '‼️차량은 대문앞에 주차해주세요'
+        ].join('\n') },
+        { id: 'big', label: '대형촬영 안내', text: [
+          '아비시스튜디오',
+          '사용시 주의사항 구체적으로 안내드립니다 :)',
+          '',
+          '1.\t가구·소품 안내',
+          '',
+          '-모든 가구는 빈티지 제품으로, 파손 및 오염 시 비용이 청구될 수 있습니다.',
+          '-사용 후 가구는 원래 자리로 꼭 돌려놓아 주시기 바랍니다.',
+          '',
+          '',
+          '2.\t현관문 단속 / 실내 신발금지',
+          '',
+          '-🚪현관문은 도난 위험이 있어 반드시 닫아주시기 바랍니다.',
+          '-👞실내에서는 외부 신발 착용이 불가하며, 실내화 착용한 채로 외부로 나가지 말아주세요.',
+          '',
+          '',
+          '3.\t쓰레기 처리 / 음식물 반입금지',
+          '',
+          '-🚫음식물 반입은 철저하게 금지됩니다',
+          ' (남은 음식물 쓰레기  투기 절대금지)',
+          '*김밥·샌드위치 등 간단한 음식만 가능합니다',
+          '-🗑️쓰레기 봉투 현관에 준비되어 있습니다. (사용 후 묶어서 바깥에 놓아주세요)',
+          '-일반쓰레기가 아닌 대형폐기물은 치워드리지않습니다. 가져가시거나 폐기물 수거 처리해주셔야합니다. (스툴,카펫,반사판,천,목재철재 등)',
+          '',
+          '',
+          '4.\t패브릭 주의사항',
+          '',
+          '-소파,커튼 등 린넨 소재 오염시 (커피, 음식물, 화장품 등 오염) 린넨전문 세탁비가 청구될 수 있습니다.',
+          '-커튼 떼셨을경우 반드시 다시 걸어두셔야 합니다.',
+          '',
+          '',
+          '5.\t바닥,벽 오염 주의',
+          '',
+          '-실내에서 비눗방울, 비눗물 사용은 금지됩니다.',
+          '-컨페티 사용 시 깨끗하게 치워주시기 바랍니다.',
+          '-벽지에 테이프사용은 금지입니다.',
+          '',
+          '',
+          '6.\t퇴실시간 엄수',
+          '',
+          '-이용시간 초과 시 추가요금이 청구되오니 퇴실시간을 꼭 지켜주시길 당부드립니다.',
+          '',
+          '',
+          '7.\t시간연장 시 미리 고지',
+          '',
+          '-시간을 연장하시려면 미리 말씀해주셔야합니다',
+          '(청소인력이 바로 배치됩니다)',
+          '',
+          '',
+          '8.\t퇴실 시 확인사항',
+          '',
+          '-가구 자리 원위치로 복구해주세요',
+          '-냉난방기 및 천장 조명 꺼주세요',
+          '-방 및 화장실 창문 꼭 닫아주세요',
+          '-쓰레기 봉투 현관문 밖에 두어주세요',
+          '',
+          '감사합니다.'
+        ].join('\n') },
         { id: 'cancel', label: '취소 · 환불', text:
           `[예약취소]\n안녕하세요, 아비시 스튜디오입니다.\n${r.company} 님의 ${when} 예약이 취소됐어요.\n\n환불 금액은 ${r.refund_bank || '[은행명]'} ${r.refund_account || '[계좌번호]'}로 보내드릴게요.` },
         { id: 'free', label: '직접 작성', text: '' }
@@ -1733,6 +1843,11 @@
     }
 
     function renderMessage(r) {
+      if (DOOR_CODE === undefined) {
+        shell(h('p', { class: 'loading' }, '불러오는 중…'));
+        loadDoorCode().then(() => { if (location.hash === `#/r/${r.id}/message`) renderMessage(r); });
+        return;
+      }
       const templates = templatesFor(r);
       let current = templates[0];
       const textarea = h('textarea', { id: 'msg-body', class: 'msg-text', placeholder: '보낼 내용을 입력해 주세요' });
